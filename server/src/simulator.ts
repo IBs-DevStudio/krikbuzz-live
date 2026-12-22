@@ -2,7 +2,7 @@ import { EventEmitter } from "events";
 import { Ball } from "@prisma/client";
 import { prisma } from "./db";
 
-// Tomorrow's WebSocket hub subscribes to this
+// The WebSocket hub subscribes to this
 export const bus = new EventEmitter();
 bus.setMaxListeners(0);
 
@@ -23,20 +23,38 @@ function pick<T>(items: [T, number][]): T {
   return items[0][0];
 }
 
-// Rebuild state from the DB so a server restart continues where it stopped
+// One set of rules for who is at the crease, used by live play AND the restart rebuild
+function advance(
+  s: Pick<State, "legal" | "wickets" | "striker" | "nonStriker">,
+  b: { legal: boolean; runs: number; wicket: boolean },
+) {
+  if (b.legal) s.legal += 1;
+  if (b.wicket) {
+    s.wickets += 1;
+    s.striker = Math.max(s.striker, s.nonStriker) + 1; // next batter in
+  } else if (b.runs % 2 === 1) {
+    [s.striker, s.nonStriker] = [s.nonStriker, s.striker]; // odd runs swap ends
+  }
+  if (b.legal && s.legal % 6 === 0) {
+    [s.striker, s.nonStriker] = [s.nonStriker, s.striker]; // end of over swaps ends
+  }
+}
+
+// Rebuild state by replaying the current innings, so a restart continues exactly
 async function loadState(matchId: string): Promise<State> {
   const cached = states.get(matchId);
   if (cached) return cached;
   const last = await prisma.ball.findFirst({ where: { matchId }, orderBy: { seq: "desc" } });
-  let s: State;
-  if (!last) {
-    s = { seq: 0, round: 1, innings: 1, legal: 0, wickets: 0, striker: 0, nonStriker: 1 };
-  } else {
-    const where = { matchId, round: last.round, innings: last.innings };
-    const legal = await prisma.ball.count({ where: { ...where, legal: true } });
-    const wickets = await prisma.ball.count({ where: { ...where, wicket: true } });
-    s = { seq: last.seq, round: last.round, innings: last.innings, legal, wickets,
-          striker: wickets, nonStriker: wickets + 1 };
+  const s: State = { seq: 0, round: 1, innings: 1, legal: 0, wickets: 0, striker: 0, nonStriker: 1 };
+  if (last) {
+    s.seq = last.seq;
+    s.round = last.round;
+    s.innings = last.innings;
+    const balls = await prisma.ball.findMany({
+      where: { matchId, round: last.round, innings: last.innings },
+      orderBy: { seq: "asc" },
+    });
+    for (const b of balls) advance(s, b);
   }
   states.set(matchId, s);
   return s;
@@ -58,22 +76,21 @@ async function doBall(matchId: string): Promise<Ball> {
     ? 0
     : pick<number>([[0, 30], [1, 35], [2, 10], [3, 2], [4, 15], [6, 8]]);
   const over = Math.floor(s.legal / 6);
+  const ballNo = legal ? (s.legal % 6) + 1 : s.legal % 6;
+
+  // Update in-memory state *before* creating the DB record
+  // This ensures that if doBall re-enters loadState immediately (e.g. in a tight loop),
+  // it sees the updated positions.
+  advance(s, { legal, runs, wicket });
+  s.seq += 1;
 
   const created = await prisma.ball.create({
     data: {
-      matchId, seq: s.seq + 1, round: s.round, innings: s.innings, over,
-      ball: legal ? (s.legal % 6) + 1 : s.legal % 6,
-      legal, runs, extra, extraRuns: extra ? 1 : 0, wicket,
+      matchId, seq: s.seq, round: s.round, innings: s.innings, over,
+      ball: ballNo, legal, runs, extra, extraRuns: extra ? 1 : 0, wicket,
       batter: BATTERS[s.striker], bowler: BOWLERS[over % BOWLERS.length],
     },
   });
-
-  // update in-memory state only after the DB write succeeded
-  s.seq += 1;
-  if (legal) s.legal += 1;
-  if (wicket) { s.wickets += 1; s.striker = Math.max(s.striker, s.nonStriker) + 1; }
-  else if (runs % 2 === 1) [s.striker, s.nonStriker] = [s.nonStriker, s.striker];
-  if (legal && s.legal % 6 === 0) [s.striker, s.nonStriker] = [s.nonStriker, s.striker];
 
   bus.emit("ball", created);
   return created;
