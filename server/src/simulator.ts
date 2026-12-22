@@ -76,8 +76,7 @@ async function doBall(matchId: string): Promise<Ball> {
     ? 0
     : pick<number>([[0, 30], [1, 35], [2, 10], [3, 2], [4, 15], [6, 8]]);
   const over = Math.floor(s.legal / 6);
-  const ballNo = legal ? (s.legal % 6) + 1 : s.legal % 6;
-
+  const ballNo = (s.legal % 6) + 1;
   const created = await prisma.ball.create({
     data: {
       matchId, seq: s.seq + 1, round: s.round, innings: s.innings, over,
