@@ -78,19 +78,18 @@ async function doBall(matchId: string): Promise<Ball> {
   const over = Math.floor(s.legal / 6);
   const ballNo = legal ? (s.legal % 6) + 1 : s.legal % 6;
 
-  // Update in-memory state *before* creating the DB record
-  // This ensures that if doBall re-enters loadState immediately (e.g. in a tight loop),
-  // it sees the updated positions.
-  advance(s, { legal, runs, wicket });
-  s.seq += 1;
-
   const created = await prisma.ball.create({
     data: {
-      matchId, seq: s.seq, round: s.round, innings: s.innings, over,
+      matchId, seq: s.seq + 1, round: s.round, innings: s.innings, over,
       ball: ballNo, legal, runs, extra, extraRuns: extra ? 1 : 0, wicket,
-      batter: BATTERS[s.striker], bowler: BOWLERS[over % BOWLERS.length],
+      batter: BATTERS[s.striker], // who faced this ball
+      bowler: BOWLERS[over % BOWLERS.length],
     },
   });
+
+  // Move the state on only after the ball is saved
+  advance(s, { legal, runs, wicket });
+  s.seq += 1;
 
   bus.emit("ball", created);
   return created;
