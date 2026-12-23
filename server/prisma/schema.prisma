@@ -46,3 +46,16 @@ model Ball {
   @@unique([matchId, seq])
   @@index([matchId, round, innings])
 }
+
+model Prediction {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  matchId   String
+  round     Int
+  innings   Int
+  over      Int
+  bucket    Int
+  createdAt DateTime @default(now())
+
+  @@unique([userId, matchId, round, innings, over])
+}

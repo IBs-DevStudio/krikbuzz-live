@@ -7,6 +7,7 @@ import { matchesRouter } from "./matches";
 import { bootstrap } from "./bootstrap";
 import { startSimulator } from "./simulator";
 import { attachHub } from "./hub";
+import { predictionsRouter } from "./predictions";
 
 const app = express();
 app.use(cors());
@@ -15,7 +16,7 @@ app.use(express.json());
 app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
 app.use("/api/auth", authRouter);
 app.use("/api/matches", matchesRouter);
-
+app.use("/api/matches", predictionsRouter);
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   console.error(err);
   res.status(500).json({ error: "internal server error" });
