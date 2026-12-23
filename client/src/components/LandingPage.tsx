@@ -126,6 +126,7 @@ export function LandingPage({
   const [jsMotion, setJsMotion] = useState(false);
   const [scorePulse, setScorePulse] = useState<{ key: number; kind: "run" | "wicket" } | null>(null);
   const [newBallSeq, setNewBallSeq] = useState<number | null>(null);
+  const [tickerPaused, setTickerPaused] = useState(false);
 
   const shellRef = useRef<HTMLDivElement | null>(null);
   const burgerRef = useRef<HTMLButtonElement | null>(null);
@@ -275,6 +276,41 @@ export function LandingPage({
       .slice(0, 6);
   }, [balls]);
 
+  const tickerSummary = useMemo(() => {
+    if (!score || balls.length === 0) return null;
+    const curBalls = balls.filter((b) => b.round === score.round && b.innings === score.innings);
+    const source = curBalls.length > 0 ? curBalls : balls;
+    const latest = source[source.length - 1];
+    if (!latest) return null;
+
+    let batRuns = 0;
+    let batBalls = 0;
+    let batOut = false;
+    let bowlLegal = 0;
+    let bowlRuns = 0;
+    let bowlWickets = 0;
+
+    for (const b of source) {
+      if (b.batter === latest.batter) {
+        batRuns += b.runs;
+        if (b.extra !== "wide") batBalls += 1;
+        if (b.wicket) batOut = true;
+      }
+      if (b.bowler === latest.bowler) {
+        if (b.legal) bowlLegal += 1;
+        bowlRuns += b.runs + b.extraRuns;
+        if (b.wicket) bowlWickets += 1;
+      }
+    }
+
+    const bowlOv = `${Math.floor(bowlLegal / 6)}.${bowlLegal % 6}`;
+    return {
+      batterText: `${latest.batter}${batOut ? "" : "*"} ${batRuns}(${batBalls})`,
+      bowlerText: `${latest.bowler} ${bowlWickets}/${bowlRuns} (${bowlOv})`,
+      lastBallText: `${latest.over}.${latest.ball} · ${getBallCommentary(latest)}`,
+    };
+  }, [balls, score]);
+
   const statusLabel =
     status === "live" ? "Live" : status === "connecting" ? "Connecting" : "Reconnecting";
 
@@ -284,7 +320,11 @@ export function LandingPage({
   const teamAScoreLabel = isBattingA && score
     ? `${score.runs}/${score.wickets}`
     : firstInningsTotal?.text ?? null;
-  const teamBScoreLabel = isBattingB && score ? `${score.runs}/${score.wickets}` : null;
+  const teamBScoreLabel = isBattingB && score
+    ? `${score.runs}/${score.wickets}`
+    : score
+      ? "Yet to bat"
+      : null;
 
   const handleToggleKey = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
@@ -436,53 +476,109 @@ export function LandingPage({
       </header>
 
       <main className="lp-main">
-        {/* Live Match Strip (marquee-ready on narrow screens) */}
+        {/* Live Match Conveyor Strip */}
         <section id="live-bar" className="lp-gc-band" aria-label="Current live match">
-          <a
-            href="/match"
-            className="lp-live-strip-link"
-            onClick={(e) => {
-              e.preventDefault();
-              onWatchLive();
-            }}
-          >
+          <div className={`lp-live-strip-link ${tickerPaused ? "is-paused" : ""}`}>
             <div className="lp-live-strip-left">
               <span className={`lp-gc-badge badge-${status}`} role="status" aria-live="polite">
                 <span className="lp-ticker-dot" aria-hidden="true" />
                 {statusLabel} {score ? `· ${score.overs} OV` : ""}
               </span>
+            </div>
+
+            <a
+              href="/match"
+              className="lp-marquee-link"
+              aria-label="Open live match centre"
+              onClick={(e) => {
+                e.preventDefault();
+                onWatchLive();
+              }}
+            >
               <div className="lp-marquee-viewport">
                 {score ? (
-                  <span className="lp-live-strip-score lp-marquee-track">
-                    <span className={isBattingA ? "is-batting-text" : ""}>{teamA}</span>
-                    {teamAScoreLabel && (
-                      <strong className="lp-strip-num">{teamAScoreLabel}</strong>
-                    )}
-                    <span className="lp-strip-vs">vs</span>
-                    <span className={isBattingB ? "is-batting-text" : ""}>{teamB}</span>
-                    {teamBScoreLabel && (
-                      <strong className="lp-strip-num">{teamBScoreLabel}</strong>
-                    )}
-                  </span>
+                  <div className="lp-conveyor-track">
+                    {[0, 1, 2, 3].map((copyIdx) => (
+                      <div
+                        key={copyIdx}
+                        className="lp-conveyor-group"
+                        aria-hidden={copyIdx > 0 ? "true" : undefined}
+                      >
+                        <span className="lp-live-strip-score">
+                          <span className={isBattingA ? "is-batting-text" : ""}>{teamA}</span>
+                          {teamAScoreLabel && (
+                            <strong className="lp-strip-num">{teamAScoreLabel}</strong>
+                          )}
+                          <span className="lp-strip-vs">vs</span>
+                          <span className={isBattingB ? "is-batting-text" : ""}>{teamB}</span>
+                          {teamBScoreLabel && (
+                            <strong
+                              className={
+                                isBattingB ? "lp-strip-num" : "lp-strip-yet"
+                              }
+                            >
+                              {teamBScoreLabel}
+                            </strong>
+                          )}
+                        </span>
+                        <span className="lp-conveyor-sep" aria-hidden="true">•</span>
+                        <span className="lp-conveyor-item">
+                          Rd <span className="lp-conveyor-mono">{score.round}</span> · Inn{" "}
+                          <span className="lp-conveyor-mono">{score.innings}</span> · CRR{" "}
+                          <span className="lp-conveyor-mono">{score.runRate.toFixed(2)}</span>
+                        </span>
+                        {tickerSummary && (
+                          <>
+                            <span className="lp-conveyor-sep" aria-hidden="true">•</span>
+                            <span className="lp-conveyor-item lp-conveyor-player">
+                              <strong>Bat</strong>{" "}
+                              <span className="lp-conveyor-mono">{tickerSummary.batterText}</span>
+                            </span>
+                            <span className="lp-conveyor-sep" aria-hidden="true">•</span>
+                            <span className="lp-conveyor-item lp-conveyor-player">
+                              <strong>Bowl</strong>{" "}
+                              <span className="lp-conveyor-mono">{tickerSummary.bowlerText}</span>
+                            </span>
+                            <span className="lp-conveyor-sep" aria-hidden="true">•</span>
+                            <span className="lp-conveyor-item lp-conveyor-summary">
+                              {tickerSummary.lastBallText}
+                            </span>
+                          </>
+                        )}
+                        <span className="lp-conveyor-sep" aria-hidden="true">•</span>
+                      </div>
+                    ))}
+                  </div>
                 ) : loading ? (
                   <span className="lp-live-strip-score">Loading live match…</span>
                 ) : (
                   <span className="lp-live-strip-score">Demo Match</span>
                 )}
               </div>
-            </div>
+            </a>
 
-            <div className="lp-live-strip-right">
-              {score && (
-                <span className="lp-strip-meta">
-                  Rd {score.round} · Inn {score.innings} · CRR {score.runRate.toFixed(2)}
-                </span>
+            <button
+              type="button"
+              className="lp-ticker-pause-btn"
+              aria-pressed={tickerPaused}
+              aria-label={tickerPaused ? "Resume live ticker" : "Pause live ticker"}
+              onClick={() => setTickerPaused((p) => !p)}
+            >
+              {tickerPaused ? (
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <polygon points="6 4 20 12 6 20 6 4" />
+                </svg>
+              ) : (
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <rect x="6" y="4" width="4" height="16" rx="1" />
+                  <rect x="14" y="4" width="4" height="16" rx="1" />
+                </svg>
               )}
-              <span className="lp-strip-cta">
-                Open Match Centre <span className="lp-arrow-slide" aria-hidden="true">→</span>
+              <span className="lp-ticker-pause-label">
+                {tickerPaused ? "Play" : "Pause"}
               </span>
-            </div>
-          </a>
+            </button>
+          </div>
         </section>
 
         {/* Full-bleed Hero with staggered entrance + floating red cricket ball */}
@@ -495,41 +591,6 @@ export function LandingPage({
                   {statusLabel} Feed · Demo Stadium
                 </span>
               </div>
-
-              {/* Floating red cricket ball */}
-              <svg
-                className="lp-hero-ball-float"
-                width="68"
-                height="68"
-                viewBox="0 0 68 68"
-                fill="none"
-                aria-hidden="true"
-              >
-                <defs>
-                  <radialGradient id="redBallGrad" cx="35%" cy="30%" r="70%">
-                    <stop offset="0%" stopColor="#FF6B6B" />
-                    <stop offset="55%" stopColor="#C62828" />
-                    <stop offset="100%" stopColor="#6D1212" />
-                  </radialGradient>
-                </defs>
-                <circle cx="34" cy="34" r="29" fill="url(#redBallGrad)" />
-                <path
-                  d="M15 17 C 27 29, 41 39, 53 51"
-                  stroke="#FFF3E0"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeDasharray="4 4"
-                />
-                <path
-                  d="M19 13 C 31 25, 45 35, 57 47"
-                  stroke="#FFF3E0"
-                  strokeOpacity="0.72"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeDasharray="3 4"
-                />
-                <ellipse cx="24" cy="21" rx="8" ry="4" transform="rotate(-30 24 21)" fill="#FFFFFF" fillOpacity="0.22" />
-              </svg>
 
               <div className="lp-hero-stat-strip" aria-label="Match snapshot">
                 <div className="lp-hero-stat">
@@ -757,7 +818,11 @@ export function LandingPage({
                       {getInitials(teamB || "Team B")}
                     </div>
                     <span className="lp-team-name">{teamB || "—"}</span>
-                    {isBattingB && <span className="lp-team-tag">Batting</span>}
+                    {isBattingB ? (
+                      <span className="lp-team-tag">Batting</span>
+                    ) : score ? (
+                      <span className="lp-team-tag lp-team-yet">Yet to bat</span>
+                    ) : null}
                   </div>
                 </div>
 

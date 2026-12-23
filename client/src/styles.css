@@ -6617,3 +6617,191 @@ input:focus-visible {
   background: #17a34a;
   box-shadow: 0 0 0 3px rgba(23, 163, 74, 0.16);
 }
+
+/* Continuous Conveyor-Belt Live Ticker */
+.lp-live-strip-link {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.lp-live-strip-left {
+  flex-shrink: 0;
+  width: auto;
+}
+
+.lp-marquee-viewport {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+}
+
+.lp-conveyor-track {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0;
+  width: max-content;
+  white-space: nowrap;
+  font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
+  animation: lpConveyor 44s linear infinite;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.lp-live-strip-link.is-paused .lp-conveyor-track,
+.lp-live-strip-link:hover .lp-conveyor-track,
+.lp-live-strip-link:focus-within .lp-conveyor-track {
+  animation-play-state: paused;
+}
+
+.lp-marquee-link {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 8px;
+}
+
+.lp-marquee-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lp-ticker-pause-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgba(53, 32, 154, 0.16);
+  border-radius: 999px;
+  background: #f6f5fc;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.lp-ticker-pause-btn:hover {
+  background: #ece9fa;
+  border-color: rgba(53, 32, 154, 0.28);
+}
+
+.lp-ticker-pause-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lp-strip-yet {
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.lp-team-yet {
+  background: #f1eff9;
+  color: var(--muted);
+}
+
+.lp-conveyor-group {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding-right: 14px;
+}
+
+.lp-conveyor-sep {
+  color: rgba(53, 32, 154, 0.36);
+  font-weight: 700;
+}
+
+.lp-conveyor-item {
+  font-size: 0.86rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--muted);
+}
+
+.lp-conveyor-mono,
+.lp-conveyor-track .lp-strip-num {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.lp-conveyor-player strong {
+  color: var(--accent);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  margin-right: 3px;
+}
+
+.lp-conveyor-summary {
+  color: var(--text);
+  font-weight: 500;
+}
+
+@keyframes lpConveyor {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-25%, 0, 0);
+  }
+}
+
+@media (max-width: 639px) {
+  .lp-live-strip-link {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .lp-gc-badge {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+}
+
+@media (max-width: 479px) {
+  .lp-ticker-pause-btn {
+    width: 30px;
+    padding: 0;
+  }
+
+  .lp-ticker-pause-label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-conveyor-track {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .lp-conveyor-group:not(:first-child) {
+    display: none;
+  }
+
+  .lp-marquee-viewport {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
