@@ -1,0 +1,357 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { buildWsUrl, fetchMatchState } from "../lib/api";
+import {
+  formatOvers,
+  formatRunRate,
+  getBallCommentary,
+  nextOverFromBall,
+  parseOversToLegal,
+} from "../lib/cricket";
+import type {
+  BallEvent,
+  ConnectionStatus,
+  FlashEvent,
+  MatchState,
+  NextPrediction,
+} from "../types";
+
+const MAX_STORED_BALLS = 240;
+
+export type LiveScore = {
+  round: number;
+  innings: number;
+  runs: number;
+  wickets: number;
+  legal: number;
+  overs: string;
+  runRate: number;
+  nextPrediction: NextPrediction;
+};
+
+type UseMatchLiveResult = {
+  loading: boolean;
+  error: string | null;
+  retry: () => void;
+  teamA: string;
+  teamB: string;
+  score: LiveScore | null;
+  balls: BallEvent[];
+  lastSeq: number;
+  status: ConnectionStatus;
+  flash: FlashEvent | null;
+  scoreTick: number;
+  latestBallSeq: number | null;
+  announcement: string;
+  completedOverCount: number;
+  initialReplaySeq: number;
+};
+
+function makeScoreFromState(state: MatchState): LiveScore {
+  const legal = parseOversToLegal(state.overs);
+  return {
+    round: state.round,
+    innings: state.innings,
+    runs: state.runs,
+    wickets: state.wickets,
+    legal,
+    overs: state.overs,
+    runRate: state.runRate,
+    nextPrediction: {
+      round: state.nextPrediction.round ?? state.round,
+      innings: state.nextPrediction.innings,
+      over: state.nextPrediction.over,
+    },
+  };
+}
+
+function applyBallToScore(prev: LiveScore, ball: BallEvent): LiveScore {
+  // Ignore balls from an earlier innings/round than the active score snapshot
+  if (
+    ball.round < prev.round ||
+    (ball.round === prev.round && ball.innings < prev.innings)
+  ) {
+    return prev;
+  }
+
+  const isNewInnings = ball.round !== prev.round || ball.innings !== prev.innings;
+  const baseRuns = isNewInnings ? 0 : prev.runs;
+  const baseWickets = isNewInnings ? 0 : prev.wickets;
+  const baseLegal = isNewInnings ? 0 : prev.legal;
+
+  const runs = baseRuns + ball.runs + ball.extraRuns;
+  const wickets = baseWickets + (ball.wicket ? 1 : 0);
+  const legal = baseLegal + (ball.legal ? 1 : 0);
+
+  return {
+    round: ball.round,
+    innings: ball.innings,
+    runs,
+    wickets,
+    legal,
+    overs: formatOvers(legal),
+    runRate: Number(formatRunRate(runs, legal)),
+    nextPrediction: nextOverFromBall(ball),
+  };
+}
+
+export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const [teamA, setTeamA] = useState("");
+  const [teamB, setTeamB] = useState("");
+  const [score, setScore] = useState<LiveScore | null>(null);
+  const [balls, setBalls] = useState<BallEvent[]>([]);
+  const [lastSeq, setLastSeq] = useState(0);
+  const [initialReplaySeq, setInitialReplaySeq] = useState(0);
+  const [status, setStatus] = useState<ConnectionStatus>("connecting");
+  const [flash, setFlash] = useState<FlashEvent | null>(null);
+  const [scoreTick, setScoreTick] = useState(0);
+  const [latestBallSeq, setLatestBallSeq] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const [completedOverCount, setCompletedOverCount] = useState(0);
+
+  const ballMapRef = useRef<Map<number, BallEvent>>(new Map());
+  const lastSeqRef = useRef(0);
+  const baselineSeqRef = useRef(0);
+  const flashTimerRef = useRef<number | null>(null);
+  const flashIdRef = useRef(0);
+  const hasConnectedOnceRef = useRef(false);
+
+  const retry = useCallback(() => {
+    setReloadKey((k) => k + 1);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let ws: WebSocket | null = null;
+    let reconnectTimer: number | null = null;
+    let attempt = 0;
+
+    const controller = new AbortController();
+    ballMapRef.current = new Map();
+    hasConnectedOnceRef.current = false;
+
+    setLoading(true);
+    setError(null);
+    setStatus("connecting");
+    setFlash(null);
+    setLatestBallSeq(null);
+
+    const clearTimers = () => {
+      if (reconnectTimer !== null) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+        flashTimerRef.current = null;
+      }
+    };
+
+    const triggerFlash = (ball: BallEvent) => {
+      let next: Omit<FlashEvent, "id"> | null = null;
+      if (ball.wicket) {
+        next = {
+          kind: "wicket",
+          label: "WICKET!",
+          detail: `${ball.bowler} dismisses ${ball.batter}`,
+        };
+      } else if (ball.runs === 6 && ball.extra !== "wide") {
+        next = {
+          kind: "six",
+          label: "SIX!",
+          detail: `${ball.batter} clears the rope`,
+        };
+      } else if (ball.runs === 4 && ball.extra !== "wide") {
+        next = {
+          kind: "four",
+          label: "FOUR!",
+          detail: `${ball.batter} finds the boundary`,
+        };
+      }
+
+      if (!next) return;
+      flashIdRef.current += 1;
+      setFlash({ ...next, id: flashIdRef.current });
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+      flashTimerRef.current = window.setTimeout(() => {
+        setFlash(null);
+        flashTimerRef.current = null;
+      }, 2400);
+    };
+
+    const handleBall = (raw: BallEvent) => {
+      if (typeof raw?.seq !== "number") return;
+      if (ballMapRef.current.has(raw.seq)) return;
+
+      ballMapRef.current.set(raw.seq, raw);
+      if (ballMapRef.current.size > MAX_STORED_BALLS) {
+        const oldestKey = Math.min(...ballMapRef.current.keys());
+        ballMapRef.current.delete(oldestKey);
+      }
+
+      const sorted = [...ballMapRef.current.values()].sort((a, b) => a.seq - b.seq);
+      setBalls(sorted);
+
+      const isLiveBall = raw.seq > baselineSeqRef.current;
+      if (raw.seq > lastSeqRef.current) {
+        lastSeqRef.current = raw.seq;
+        setLastSeq(raw.seq);
+      }
+
+      if (isLiveBall) {
+        setScore((prev) => (prev ? applyBallToScore(prev, raw) : prev));
+        setLatestBallSeq(raw.seq);
+        if (raw.runs > 0 || raw.extraRuns > 0 || raw.wicket) {
+          setScoreTick((t) => t + 1);
+        }
+        triggerFlash(raw);
+        setAnnouncement(
+          `Over ${raw.over + 1}.${raw.ball}: ${getBallCommentary(raw)}`,
+        );
+
+        // When the 6th legal delivery of an over lands, signal leaderboard refresh
+        if (raw.legal && raw.ball === 6) {
+          setCompletedOverCount((c) => c + 1);
+        }
+      }
+    };
+
+    const connectWs = (sinceSeq: number) => {
+      if (cancelled) return;
+      setStatus(hasConnectedOnceRef.current ? "reconnecting" : "connecting");
+
+      try {
+        ws = new WebSocket(buildWsUrl(matchId, sinceSeq));
+      } catch {
+        scheduleReconnect();
+        return;
+      }
+
+      ws.onopen = () => {
+        if (cancelled) {
+          ws?.close();
+          return;
+        }
+        attempt = 0;
+        hasConnectedOnceRef.current = true;
+        setStatus("live");
+      };
+
+      ws.onmessage = (event) => {
+        if (cancelled) return;
+        try {
+          const parsed = JSON.parse(String(event.data)) as BallEvent;
+          if (parsed && parsed.type === "ball") {
+            handleBall(parsed);
+          }
+        } catch {
+          // ignore malformed messages
+        }
+      };
+
+      ws.onerror = () => {
+        // onclose handles reconnect
+      };
+
+      ws.onclose = () => {
+        if (cancelled) return;
+        setStatus("reconnecting");
+        scheduleReconnect();
+      };
+    };
+
+    const scheduleReconnect = () => {
+      if (cancelled || reconnectTimer !== null) return;
+      const delay = Math.min(10_000, 1_000 * 2 ** attempt);
+      attempt += 1;
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null;
+        connectWs(lastSeqRef.current);
+      }, delay);
+    };
+
+    const handleOnline = () => {
+      if (cancelled) return;
+      if (!ws || ws.readyState === WebSocket.CLOSED) {
+        if (reconnectTimer !== null) {
+          window.clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        attempt = 0;
+        connectWs(lastSeqRef.current);
+      }
+    };
+
+    const handleOffline = () => {
+      if (!cancelled) setStatus("reconnecting");
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    fetchMatchState(matchId, controller.signal)
+      .then((state) => {
+        if (cancelled) return;
+        setTeamA(state.teamA);
+        setTeamB(state.teamB);
+        setScore(makeScoreFromState(state));
+        baselineSeqRef.current = state.lastSeq;
+
+        const replaySince = Math.max(0, state.lastSeq - 60);
+        setInitialReplaySeq(replaySince);
+        lastSeqRef.current = replaySince;
+        setLastSeq(replaySince);
+        setLoading(false);
+
+        connectWs(replaySince);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setLoading(false);
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load live match state.",
+        );
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      clearTimers();
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      if (ws) {
+        ws.onopen = null;
+        ws.onmessage = null;
+        ws.onerror = null;
+        ws.onclose = null;
+        ws.close();
+      }
+    };
+  }, [matchId, reloadKey]);
+
+  return {
+    loading,
+    error,
+    retry,
+    teamA,
+    teamB,
+    score,
+    balls,
+    lastSeq,
+    status,
+    flash,
+    scoreTick,
+    latestBallSeq,
+    announcement,
+    completedOverCount,
+    initialReplaySeq,
+  };
+}

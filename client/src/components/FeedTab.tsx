@@ -1,0 +1,196 @@
+import { useMemo } from "react";
+import { getBallCommentary, getBallVisual } from "../lib/cricket";
+import { FlashEventIcon } from "./CricketGraphics";
+import type { BallEvent, FlashEvent } from "../types";
+
+type FeedTabProps = {
+  balls: BallEvent[];
+  latestBallSeq: number | null;
+  flash: FlashEvent | null;
+  asPanel?: boolean;
+};
+
+type OverGroup = {
+  key: string;
+  round: number;
+  innings: number;
+  over: number;
+  bowler: string;
+  runs: number;
+  wickets: number;
+  completedNow: boolean;
+  balls: BallEvent[];
+};
+
+export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTabProps) {
+  const groups = useMemo<OverGroup[]>(() => {
+    const map = new Map<string, OverGroup>();
+    const descending = [...balls].sort((a, b) => b.seq - a.seq);
+
+    for (const ball of descending) {
+      const key = `${ball.round}-${ball.innings}-${ball.over}`;
+      let g = map.get(key);
+      if (!g) {
+        g = {
+          key,
+          round: ball.round,
+          innings: ball.innings,
+          over: ball.over,
+          bowler: ball.bowler,
+          runs: 0,
+          wickets: 0,
+          completedNow: false,
+          balls: [],
+        };
+        map.set(key, g);
+      }
+      g.balls.push(ball);
+      g.runs += ball.runs + ball.extraRuns;
+      if (ball.wicket) g.wickets += 1;
+      if (ball.seq === latestBallSeq && ball.legal && ball.ball === 6) {
+        g.completedNow = true;
+      }
+    }
+
+    return [...map.values()];
+  }, [balls, latestBallSeq]);
+
+  const latestBall = useMemo(() => {
+    if (latestBallSeq === null) return null;
+    return balls.find((b) => b.seq === latestBallSeq) ?? null;
+  }, [balls, latestBallSeq]);
+
+  return (
+    <section
+      id={asPanel ? "panel-feed" : undefined}
+      role={asPanel ? "tabpanel" : undefined}
+      aria-labelledby={asPanel ? "tab-feed" : undefined}
+      aria-label={asPanel ? undefined : "Live ball-by-ball feed"}
+      className="tab-panel"
+    >
+      {/* Screen-reader live feed announcement region */}
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {latestBall
+          ? `Over ${latestBall.over + 1}.${latestBall.ball}: ${getBallCommentary(latestBall)}`
+          : ""}
+      </div>
+
+      {flash && (
+        <div
+          key={flash.id}
+          className={`event-flash flash-${flash.kind}`}
+          role="status"
+          aria-live="assertive"
+        >
+          <FlashEventIcon kind={flash.kind} />
+          <span className="event-flash-badge">{flash.label}</span>
+          <span className="event-flash-detail">{flash.detail}</span>
+        </div>
+      )}
+
+      {groups.length === 0 ? (
+        <div className="card empty-card">
+          <div className="empty-anim-wrap" aria-hidden="true">
+            <svg width="58" height="44" viewBox="0 0 58 44" fill="none">
+              <rect x="6" y="34" width="46" height="4" rx="2" fill="#ECEBF2" />
+              <rect x="20" y="10" width="3" height="26" rx="1.5" fill="#C6C2DC" />
+              <rect x="27.5" y="10" width="3" height="26" rx="1.5" fill="#C6C2DC" />
+              <rect x="35" y="10" width="3" height="26" rx="1.5" fill="#C6C2DC" />
+              <circle className="empty-ball-pulse" cx="46" cy="20" r="6" fill="#35209A" />
+              <path
+                className="empty-ball-pulse"
+                d="M42.5 16.5L49.5 23.5"
+                stroke="#FFFFFF"
+                strokeWidth="1.2"
+                strokeDasharray="1.8 1.8"
+              />
+            </svg>
+          </div>
+          <div className="empty-title">No balls yet — the match is about to begin</div>
+          <p className="empty-copy">
+            Deliveries will slide in here live as soon as the first ball is bowled.
+          </p>
+        </div>
+      ) : (
+        <div className="feed-stack">
+          {groups.map((group) => {
+            const teamClass = group.innings === 1 ? "over-team-a" : "over-team-b";
+            return (
+              <div key={group.key} className={`card over-card ${teamClass}`}>
+                <div
+                  key={group.completedNow ? `${group.key}-done` : group.key}
+                  className={`over-card-header ${group.completedNow ? "over-header-complete" : ""}`}
+                >
+                  <div className="over-card-title">
+                    <span className={`over-pill ${teamClass}`}>Over {group.over + 1}</span>
+                    <span className="over-card-meta">
+                      Rd {group.round} · Inn {group.innings} · {group.bowler}
+                    </span>
+                  </div>
+                  <div className="over-summary-chips">
+                    <span className="summary-chip chip-runs">
+                      {group.runs} run{group.runs === 1 ? "" : "s"}
+                    </span>
+                    {group.wickets > 0 && (
+                      <span className="summary-chip chip-wkt">
+                        {group.wickets} wkt
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <ul className="ball-list">
+                  {group.balls.map((ball) => {
+                    const visual = getBallVisual(ball);
+                    const isLatest = ball.seq === latestBallSeq;
+                    const rowHighlight = isLatest
+                      ? visual.kind === "wicket"
+                        ? "row-flash-wicket"
+                        : visual.kind === "six"
+                          ? "row-flash-six"
+                          : visual.kind === "four"
+                            ? "row-flash-four"
+                            : "row-slide-in"
+                      : "";
+
+                    const badgeAnim = isLatest
+                      ? visual.kind === "wicket"
+                        ? "ball-burst-wicket"
+                        : visual.kind === "six"
+                          ? "ball-burst-six"
+                          : visual.kind === "four"
+                            ? "ball-glow-pop"
+                            : ""
+                      : "";
+
+                    return (
+                      <li
+                        key={ball.seq}
+                        className={`ball-row ${rowHighlight}`}
+                      >
+                        <div className="ball-row-left">
+                          <span className="ball-over-num">
+                            {ball.over}.{ball.ball}
+                          </span>
+                          <span
+                            className={`ball-badge ball-${visual.kind} ${badgeAnim}`}
+                            aria-label={visual.ariaLabel}
+                          >
+                            {visual.label}
+                          </span>
+                        </div>
+                        <div className="ball-row-body">
+                          <p className="ball-commentary">{getBallCommentary(ball)}</p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}

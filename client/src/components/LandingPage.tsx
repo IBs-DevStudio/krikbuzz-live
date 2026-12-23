@@ -1,0 +1,1148 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
+import { fetchLeaderboard } from "../lib/api";
+import {
+  formatOvers,
+  getBallCommentary,
+  getBallVisual,
+  getInitials,
+  getThisOverBalls,
+} from "../lib/cricket";
+import { BrandEmblem, FlashEventIcon } from "./CricketGraphics";
+import type { LiveScore } from "../hooks/useMatchLive";
+import type {
+  AuthUser,
+  BallEvent,
+  ConnectionStatus,
+  LeaderboardEntry,
+} from "../types";
+
+type LandingPageProps = {
+  matchId: string;
+  loading: boolean;
+  error: string | null;
+  retry: () => void;
+  teamA: string;
+  teamB: string;
+  score: LiveScore | null;
+  balls: BallEvent[];
+  status: ConnectionStatus;
+  completedOverCount: number;
+  user: AuthUser | null;
+  onOpenLogin: () => void;
+  onWatchLive: () => void;
+  onOpenScorecard: () => void;
+  onPlayPredictions: () => void;
+};
+
+type CardMode = "score" | "predictions";
+
+const LIVE_FEATURES = [
+  {
+    icon: "live",
+    title: "Live ball-by-ball",
+    copy: "Every delivery streams straight in over WebSocket with instant score ticks, boundaries, and wickets.",
+  },
+  {
+    icon: "reconnect",
+    title: "Reconnect catch-up",
+    copy: "If your connection drops, the app reconnects from the last sequence received so no ball is missed or duplicated.",
+  },
+  {
+    icon: "predict",
+    title: "Over predictions",
+    copy: "Pick the run bucket (0–5, 6–10, or 11+) before an over starts and score points on the live leaderboard.",
+  },
+] as const;
+
+const SOON_FEATURES = [
+  {
+    title: "AI commentary",
+    copy: "Rich context-aware delivery summaries and momentum reads generated live.",
+  },
+  {
+    title: "Ask the match",
+    copy: "Query partnerships, over breakdowns, and turning points in plain English.",
+  },
+  {
+    title: "Fan chat",
+    copy: "Match-synced reactions with supporters following the same over in real time.",
+  },
+] as const;
+
+function getTimezoneLabel(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const offsetMin = -new Date().getTimezoneOffset();
+    const sign = offsetMin >= 0 ? "+" : "-";
+    const absH = Math.floor(Math.abs(offsetMin) / 60);
+    const absM = Math.abs(offsetMin) % 60;
+    return `${tz} (UTC${sign}${String(absH).padStart(2, "0")}:${String(absM).padStart(2, "0")})`;
+  } catch {
+    return "Local time";
+  }
+}
+
+function FeatureIcon({ kind }: { kind: "live" | "reconnect" | "predict" }) {
+  if (kind === "live") {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" fill="currentColor" />
+        <path
+          d="M6.34 17.66a8 8 0 0 1 0-11.32M17.66 6.34a8 8 0 0 1 0 11.32"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  if (kind === "reconnect") {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path
+          d="M21 12a9 9 0 0 1-15.36 6.36L3 16"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M3 12a9 9 0 0 1 15.36-6.36L21 8"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path d="M21 3v5h-5M3 21v-5h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 3l2.4 5.2L20 9l-4 4 .9 5.6L12 15.8 7.1 18.6 8 13 4 9l5.6-.8L12 3z"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function LandingPage({
+  matchId,
+  loading,
+  error,
+  retry,
+  teamA,
+  teamB,
+  score,
+  balls,
+  status,
+  completedOverCount,
+  user,
+  onOpenLogin,
+  onWatchLive,
+  onOpenScorecard,
+  onPlayPredictions,
+}: LandingPageProps) {
+  const [cardMode, setCardMode] = useState<CardMode>("score");
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [lbLoading, setLbLoading] = useState(true);
+  const [lbError, setLbError] = useState<string | null>(null);
+  const toggleRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  // Motion & UI-only state
+  const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [jsMotion, setJsMotion] = useState(false);
+  const [scorePulse, setScorePulse] = useState<{ key: number; kind: "run" | "wicket" } | null>(null);
+  const [newBallSeq, setNewBallSeq] = useState<number | null>(null);
+
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const burgerRef = useRef<HTMLButtonElement | null>(null);
+  const firstMenuItemRef = useRef<HTMLButtonElement | null>(null);
+  const prevScoreRef = useRef<{ runs: number; wickets: number; round: number; innings: number } | null>(null);
+  const prevMaxSeqRef = useRef<number>(0);
+
+  const loadLb = useCallback(
+    async (signal?: AbortSignal) => {
+      setLbLoading(true);
+      setLbError(null);
+      try {
+        const rows = await fetchLeaderboard(matchId, signal);
+        setLeaderboard(rows.slice(0, 5));
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setLbError(err instanceof Error ? err.message : "Could not load leaderboard.");
+      } finally {
+        setLbLoading(false);
+      }
+    },
+    [matchId],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadLb(controller.signal);
+    return () => controller.abort();
+  }, [loadLb, completedOverCount]);
+
+  // Navbar scroll shadow listener
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Mobile hamburger Escape + focus management
+  useEffect(() => {
+    if (!menuOpen) return;
+    const focusTimer = window.setTimeout(() => {
+      firstMenuItemRef.current?.focus();
+    }, 30);
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        burgerRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
+  // Scroll reveal via IntersectionObserver (reveal once; content stays visible if JS is disabled)
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell || typeof IntersectionObserver === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    setJsMotion(true);
+    const targets = [...shell.querySelectorAll<HTMLElement>("[data-reveal]")];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.1, rootMargin: "0px 0px -28px 0px" },
+    );
+    for (const el of targets) observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Detect live score ticks (run increase = green flash, wicket = red flash)
+  useEffect(() => {
+    if (!score) return;
+    const prev = prevScoreRef.current;
+    if (
+      prev &&
+      prev.round === score.round &&
+      prev.innings === score.innings &&
+      (prev.runs !== score.runs || prev.wickets !== score.wickets)
+    ) {
+      const kind = score.wickets > prev.wickets ? "wicket" : "run";
+      setScorePulse({ key: Date.now(), kind });
+      const timer = window.setTimeout(() => setScorePulse(null), 700);
+      prevScoreRef.current = {
+        runs: score.runs,
+        wickets: score.wickets,
+        round: score.round,
+        innings: score.innings,
+      };
+      return () => window.clearTimeout(timer);
+    }
+    prevScoreRef.current = {
+      runs: score.runs,
+      wickets: score.wickets,
+      round: score.round,
+      innings: score.innings,
+    };
+  }, [score]);
+
+  // Detect newest ball pip arrival in "This over"
+  useEffect(() => {
+    if (balls.length === 0) return;
+    const maxSeq = balls[balls.length - 1].seq;
+    if (prevMaxSeqRef.current > 0 && maxSeq > prevMaxSeqRef.current) {
+      setNewBallSeq(maxSeq);
+    }
+    prevMaxSeqRef.current = maxSeq;
+  }, [balls]);
+
+  const thisOver = useMemo(() => {
+    if (!score) return { overIndex: null, balls: [] as BallEvent[] };
+    return getThisOverBalls(balls, score.round, score.innings);
+  }, [balls, score]);
+
+  // Real first-innings total for the current round, only when complete from ball 0.1
+  const firstInningsTotal = useMemo(() => {
+    if (!score || score.innings !== 2) return null;
+    const inn1Balls = balls
+      .filter((b) => b.round === score.round && b.innings === 1)
+      .sort((a, b) => a.seq - b.seq);
+    if (inn1Balls.length === 0) return null;
+    const first = inn1Balls[0];
+    if (first.over !== 0 || first.ball !== 1) return null;
+    const runs = inn1Balls.reduce((n, b) => n + b.runs + b.extraRuns, 0);
+    const wickets = inn1Balls.filter((b) => b.wicket).length;
+    const legal = inn1Balls.filter((b) => b.legal).length;
+    return {
+      text: `${runs}/${wickets}`,
+      overs: formatOvers(legal),
+    };
+  }, [balls, score]);
+
+  const highlights = useMemo(() => {
+    return [...balls]
+      .filter((b) => b.wicket || (b.extra !== "wide" && (b.runs === 4 || b.runs === 6)))
+      .sort((a, b) => b.seq - a.seq)
+      .slice(0, 6);
+  }, [balls]);
+
+  const statusLabel =
+    status === "live" ? "Live" : status === "connecting" ? "Connecting" : "Reconnecting";
+
+  const isBattingA = score ? score.innings === 1 : true;
+  const isBattingB = score ? score.innings === 2 : false;
+
+  const teamAScoreLabel = isBattingA && score
+    ? `${score.runs}/${score.wickets}`
+    : firstInningsTotal?.text ?? null;
+  const teamBScoreLabel = isBattingB && score ? `${score.runs}/${score.wickets}` : null;
+
+  const handleToggleKey = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      const nextIdx = idx === 0 ? 1 : 0;
+      setCardMode(nextIdx === 0 ? "score" : "predictions");
+      toggleRefs.current[nextIdx]?.focus();
+    }
+  };
+
+  const scrollToSection = (id: string) => {
+    setMenuOpen(false);
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const closeMenuAndFocus = () => {
+    setMenuOpen(false);
+    burgerRef.current?.focus();
+  };
+
+  return (
+    <div ref={shellRef} className={`lp-shell ${jsMotion ? "lp-js-motion" : ""}`}>
+      {/* Sticky editorial top navigation bar */}
+      <header className={`lp-nav ${scrolled ? "is-scrolled" : ""}`}>
+        <div className="lp-nav-inner">
+          <a
+            href="/"
+            className="lp-brand-link"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            <BrandEmblem />
+            <span className="lp-brand-text">KRIKBUZZ</span>
+          </a>
+
+          <nav className="lp-nav-center" aria-label="Page sections">
+            <button type="button" className="lp-nav-item" onClick={() => scrollToSection("snapshot")}>
+              Live Score
+            </button>
+            <button type="button" className="lp-nav-item" onClick={() => scrollToSection("features")}>
+              Features
+            </button>
+            <button type="button" className="lp-nav-item" onClick={() => scrollToSection("highlights")}>
+              Highlights
+            </button>
+            <a
+              href="/match"
+              className="lp-nav-item"
+              onClick={(e) => {
+                e.preventDefault();
+                onWatchLive();
+              }}
+            >
+              Match Centre
+            </a>
+          </nav>
+
+          <div className="lp-nav-actions">
+            <button
+              type="button"
+              className="lp-auth-btn"
+              onClick={onOpenLogin}
+              aria-label={user ? `Account: ${user.name}` : "Log in"}
+            >
+              {user ? (
+                <>
+                  <span className="lp-auth-avatar" aria-hidden="true">
+                    {getInitials(user.name)}
+                  </span>
+                  <span className="lp-auth-label">{user.name.split(" ")[0]}</span>
+                </>
+              ) : (
+                <span className="lp-auth-label">Log in</span>
+              )}
+            </button>
+
+            <button
+              ref={burgerRef}
+              type="button"
+              className={`lp-burger-btn ${menuOpen ? "is-open" : ""}`}
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+              aria-controls="lp-mobile-menu"
+              onClick={() => setMenuOpen((prev) => !prev)}
+            >
+              <span className="lp-burger-line line-1" aria-hidden="true" />
+              <span className="lp-burger-line line-2" aria-hidden="true" />
+              <span className="lp-burger-line line-3" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile dropdown panel (< 768px) */}
+        <div
+          className={`lp-mobile-overlay ${menuOpen ? "is-open" : ""}`}
+          aria-hidden={!menuOpen}
+          onClick={closeMenuAndFocus}
+        />
+        <nav
+          id="lp-mobile-menu"
+          className={`lp-mobile-drawer ${menuOpen ? "is-open" : ""}`}
+          aria-label="Mobile navigation"
+          aria-hidden={!menuOpen}
+        >
+          <button
+            ref={firstMenuItemRef}
+            type="button"
+            className="lp-mobile-link"
+            style={{ "--m-i": 0 } as CSSProperties}
+            tabIndex={menuOpen ? 0 : -1}
+            onClick={() => scrollToSection("snapshot")}
+          >
+            Live Score
+          </button>
+          <button
+            type="button"
+            className="lp-mobile-link"
+            style={{ "--m-i": 1 } as CSSProperties}
+            tabIndex={menuOpen ? 0 : -1}
+            onClick={() => scrollToSection("features")}
+          >
+            Features
+          </button>
+          <button
+            type="button"
+            className="lp-mobile-link"
+            style={{ "--m-i": 2 } as CSSProperties}
+            tabIndex={menuOpen ? 0 : -1}
+            onClick={() => scrollToSection("highlights")}
+          >
+            Highlights
+          </button>
+          <a
+            href="/match"
+            className="lp-mobile-link lp-mobile-link-accent"
+            style={{ "--m-i": 3 } as CSSProperties}
+            tabIndex={menuOpen ? 0 : -1}
+            onClick={(e) => {
+              e.preventDefault();
+              setMenuOpen(false);
+              onWatchLive();
+            }}
+          >
+            Open Match Centre →
+          </a>
+        </nav>
+      </header>
+
+      <main className="lp-main">
+        {/* Live Match Strip (marquee-ready on narrow screens) */}
+        <section id="live-bar" className="lp-gc-band" aria-label="Current live match">
+          <a
+            href="/match"
+            className="lp-live-strip-link"
+            onClick={(e) => {
+              e.preventDefault();
+              onWatchLive();
+            }}
+          >
+            <div className="lp-live-strip-left">
+              <span className={`lp-gc-badge badge-${status}`} role="status" aria-live="polite">
+                <span className="lp-ticker-dot" aria-hidden="true" />
+                {statusLabel} {score ? `· ${score.overs} OV` : ""}
+              </span>
+              <div className="lp-marquee-viewport">
+                {score ? (
+                  <span className="lp-live-strip-score lp-marquee-track">
+                    <span className={isBattingA ? "is-batting-text" : ""}>{teamA}</span>
+                    {teamAScoreLabel && (
+                      <strong className="lp-strip-num">{teamAScoreLabel}</strong>
+                    )}
+                    <span className="lp-strip-vs">vs</span>
+                    <span className={isBattingB ? "is-batting-text" : ""}>{teamB}</span>
+                    {teamBScoreLabel && (
+                      <strong className="lp-strip-num">{teamBScoreLabel}</strong>
+                    )}
+                  </span>
+                ) : loading ? (
+                  <span className="lp-live-strip-score">Loading live match…</span>
+                ) : (
+                  <span className="lp-live-strip-score">Demo Match</span>
+                )}
+              </div>
+            </div>
+
+            <div className="lp-live-strip-right">
+              {score && (
+                <span className="lp-strip-meta">
+                  Rd {score.round} · Inn {score.innings} · CRR {score.runRate.toFixed(2)}
+                </span>
+              )}
+              <span className="lp-strip-cta">
+                Open Match Centre <span className="lp-arrow-slide" aria-hidden="true">→</span>
+              </span>
+            </div>
+          </a>
+        </section>
+
+        {/* Full-bleed Hero with staggered entrance + floating red cricket ball */}
+        <section className="lp-hero" aria-label="Live match showcase">
+          <div className="lp-hero-grid">
+            <div className="lp-hero-visual lp-hero-enter-bg">
+              <div className="lp-hero-visual-top">
+                <span className="lp-live-feed-tag" role="status" aria-live="polite">
+                  <span className="lp-ticker-dot" aria-hidden="true" />
+                  {statusLabel} Feed · Demo Stadium
+                </span>
+              </div>
+
+              {/* Floating red cricket ball */}
+              <svg
+                className="lp-hero-ball-float"
+                width="68"
+                height="68"
+                viewBox="0 0 68 68"
+                fill="none"
+                aria-hidden="true"
+              >
+                <defs>
+                  <radialGradient id="redBallGrad" cx="35%" cy="30%" r="70%">
+                    <stop offset="0%" stopColor="#FF6B6B" />
+                    <stop offset="55%" stopColor="#C62828" />
+                    <stop offset="100%" stopColor="#6D1212" />
+                  </radialGradient>
+                </defs>
+                <circle cx="34" cy="34" r="29" fill="url(#redBallGrad)" />
+                <path
+                  d="M15 17 C 27 29, 41 39, 53 51"
+                  stroke="#FFF3E0"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeDasharray="4 4"
+                />
+                <path
+                  d="M19 13 C 31 25, 45 35, 57 47"
+                  stroke="#FFF3E0"
+                  strokeOpacity="0.72"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeDasharray="3 4"
+                />
+                <ellipse cx="24" cy="21" rx="8" ry="4" transform="rotate(-30 24 21)" fill="#FFFFFF" fillOpacity="0.22" />
+              </svg>
+
+              <div className="lp-hero-stat-strip" aria-label="Match snapshot">
+                <div className="lp-hero-stat">
+                  <span className="lp-hero-stat-val">
+                    {score ? `${score.runs}/${score.wickets}` : "—"}
+                  </span>
+                  <span className="lp-hero-stat-lbl">Score</span>
+                </div>
+                <div className="lp-hero-stat">
+                  <span className="lp-hero-stat-val">
+                    {score ? score.overs : "—"}
+                  </span>
+                  <span className="lp-hero-stat-lbl">Overs</span>
+                </div>
+                <div className="lp-hero-stat">
+                  <span className="lp-hero-stat-val">
+                    {score ? score.runRate.toFixed(2) : "—"}
+                  </span>
+                  <span className="lp-hero-stat-lbl">Run Rate</span>
+                </div>
+                <div className="lp-hero-stat">
+                  <span className="lp-hero-stat-val">
+                    {score ? `Ov ${score.nextPrediction.over + 1}` : "—"}
+                  </span>
+                  <span className="lp-hero-stat-lbl">Open Pick</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="lp-hero-panel">
+              <div className="lp-hero-enter-headline">
+                <span className="lp-eyebrow lp-eyebrow-glow">
+                  {score
+                    ? `${statusLabel} · Round ${score.round} · Innings ${score.innings}`
+                    : "Live · Cricket Match Centre"}
+                </span>
+                <h1 className="lp-hero-title">
+                  Every ball.<br />Live as it lands.
+                </h1>
+                <p className="lp-hero-copy">
+                  Real-time ball-by-ball updates, instant reconnect catch-up, and over-by-over predictions in one fast match centre.
+                </p>
+              </div>
+
+              {score && (
+                <div
+                  className={`lp-hero-scoreboard lp-hero-enter-score ${
+                    scorePulse ? `lp-score-flash-${scorePulse.kind}` : ""
+                  }`}
+                  aria-label="Current scoreboard"
+                >
+                  <div className={`lp-hs-row ${isBattingA ? "is-active" : ""}`}>
+                    <span className="lp-hs-team">{teamA}</span>
+                    {teamAScoreLabel && (
+                      <>
+                        <span className="lp-hs-hatch" aria-hidden="true" />
+                        <span
+                          key={isBattingA && scorePulse ? `a-${scorePulse.key}` : "a"}
+                          className={`lp-hs-meta ${
+                            isBattingA && scorePulse ? `lp-score-tick-${scorePulse.kind}` : ""
+                          }`}
+                        >
+                          {isBattingA && <span className="lp-hs-caret" aria-hidden="true">▸</span>}
+                          {teamAScoreLabel}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <div className={`lp-hs-row ${isBattingB ? "is-active" : ""}`}>
+                    <span className="lp-hs-team">{teamB}</span>
+                    {teamBScoreLabel && (
+                      <>
+                        <span className="lp-hs-hatch" aria-hidden="true" />
+                        <span
+                          key={isBattingB && scorePulse ? `b-${scorePulse.key}` : "b"}
+                          className={`lp-hs-meta ${
+                            isBattingB && scorePulse ? `lp-score-tick-${scorePulse.kind}` : ""
+                          }`}
+                        >
+                          {isBattingB && <span className="lp-hs-caret" aria-hidden="true">▸</span>}
+                          {teamBScoreLabel}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="lp-hero-ctas lp-hero-enter-ctas">
+                <a
+                  href="/match"
+                  className="lp-btn-accent lp-btn-sheen"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onWatchLive();
+                  }}
+                >
+                  <span>Watch live score</span>
+                  <span className="lp-arrow-slide" aria-hidden="true">→</span>
+                </a>
+                <button
+                  type="button"
+                  className="lp-btn-light"
+                  onClick={onPlayPredictions}
+                >
+                  <span>Play predictions</span>
+                  <span className="lp-arrow-slide" aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Content container */}
+        <div className="lp-container">
+          {/* Live Score Card with toggle: Score | Predictions */}
+          <section
+            id="snapshot"
+            data-reveal="section"
+            className="lp-section lp-reveal"
+            aria-label="Live score and predictions"
+          >
+            <div className="lp-section-head">
+              <div>
+                <h2 className="lp-section-title">Live Match Snapshot</h2>
+                <p className="lp-section-sub">Switch between the live score and top predictors</p>
+              </div>
+
+              <div className="lp-toggle" role="tablist" aria-label="Snapshot view">
+                <button
+                  ref={(el) => {
+                    toggleRefs.current[0] = el;
+                  }}
+                  id="lp-tab-score"
+                  type="button"
+                  role="tab"
+                  aria-selected={cardMode === "score"}
+                  aria-controls="lp-panel-score"
+                  tabIndex={cardMode === "score" ? 0 : -1}
+                  className={`lp-toggle-btn ${cardMode === "score" ? "is-active" : ""}`}
+                  onClick={() => setCardMode("score")}
+                  onKeyDown={(e) => handleToggleKey(e, 0)}
+                >
+                  Score
+                </button>
+                <button
+                  ref={(el) => {
+                    toggleRefs.current[1] = el;
+                  }}
+                  id="lp-tab-predictions"
+                  type="button"
+                  role="tab"
+                  aria-selected={cardMode === "predictions"}
+                  aria-controls="lp-panel-predictions"
+                  tabIndex={cardMode === "predictions" ? 0 : -1}
+                  className={`lp-toggle-btn ${cardMode === "predictions" ? "is-active" : ""}`}
+                  onClick={() => setCardMode("predictions")}
+                  onKeyDown={(e) => handleToggleKey(e, 1)}
+                >
+                  Predictions
+                </button>
+              </div>
+            </div>
+
+            {loading ? (
+              <div className="card skeleton-card" aria-busy="true" aria-label="Loading live match">
+                <div className="skeleton-line skeleton-wide" />
+                <div className="skeleton-line" />
+                <div className="skeleton-line skeleton-short" />
+              </div>
+            ) : error ? (
+              <div className="card error-card" role="alert">
+                <h3 className="empty-title">Could not load live match</h3>
+                <p className="empty-copy">{error}</p>
+                <button type="button" className="btn-primary" onClick={retry}>
+                  Retry
+                </button>
+              </div>
+            ) : cardMode === "score" ? (
+              <div
+                id="lp-panel-score"
+                role="tabpanel"
+                aria-labelledby="lp-tab-score"
+                className={`card lp-live-card ${
+                  scorePulse ? `lp-live-card-flash-${scorePulse.kind}` : ""
+                }`}
+              >
+                <div className="lp-live-top">
+                  <span className="over-pill">
+                    {score ? `Round ${score.round} · Inn ${score.innings}` : "Demo Match"}
+                  </span>
+                  <span className="lp-live-rate">
+                    {score ? `CRR ${score.runRate.toFixed(2)}` : ""}
+                  </span>
+                </div>
+
+                <div className="lp-score-grid">
+                  <div className={`lp-team ${isBattingA ? "is-batting" : ""}`}>
+                    <div className={`lp-team-circle ${isBattingA ? "is-batting" : ""}`} aria-hidden="true">
+                      {getInitials(teamA || "Team A")}
+                    </div>
+                    <span className="lp-team-name">{teamA || "—"}</span>
+                    {isBattingA ? (
+                      <span className="lp-team-tag">Batting</span>
+                    ) : firstInningsTotal ? (
+                      <span className="lp-team-tag lp-team-total">
+                        {firstInningsTotal.text} ({firstInningsTotal.overs})
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="lp-score-mid">
+                    <div
+                      key={scorePulse ? `snap-${scorePulse.key}` : "snap"}
+                      className={`lp-score-big ${
+                        scorePulse ? `lp-score-tick-${scorePulse.kind}` : ""
+                      }`}
+                    >
+                      {score ? `${score.runs}/${score.wickets}` : "—/—"}
+                    </div>
+                    <div className="lp-score-ov">
+                      {score ? `${score.overs} overs` : ""}
+                    </div>
+                  </div>
+
+                  <div className={`lp-team ${isBattingB ? "is-batting" : ""}`}>
+                    <div className={`lp-team-circle ${isBattingB ? "is-batting" : ""}`} aria-hidden="true">
+                      {getInitials(teamB || "Team B")}
+                    </div>
+                    <span className="lp-team-name">{teamB || "—"}</span>
+                    {isBattingB && <span className="lp-team-tag">Batting</span>}
+                  </div>
+                </div>
+
+                <div className="lp-this-over">
+                  <span className="lp-to-label">
+                    {thisOver.overIndex !== null ? `Over ${thisOver.overIndex + 1}` : "This over"}
+                  </span>
+                  <div className="lp-to-balls">
+                    {thisOver.balls.length === 0 ? (
+                      <span className="lp-to-empty">Waiting for next delivery</span>
+                    ) : (
+                      thisOver.balls.map((ball) => {
+                        const visual = getBallVisual(ball);
+                        const isNew = ball.seq === newBallSeq;
+                        const popClass = isNew
+                          ? visual.kind === "wicket"
+                            ? "lp-pip-wicket"
+                            : visual.kind === "four" || visual.kind === "six"
+                              ? "lp-pip-boundary"
+                              : "lp-pip-pop"
+                          : "";
+                        return (
+                          <span
+                            key={ball.seq}
+                            className={`ball-circle lp-ball ball-${visual.kind} ${popClass}`}
+                            aria-label={visual.ariaLabel}
+                          >
+                            {visual.label}
+                          </span>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                <div className="lp-card-footer">
+                  <a
+                    href="/match"
+                    className="lp-inline-link"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onWatchLive();
+                    }}
+                  >
+                    Open full scorecard &amp; ball-by-ball feed{" "}
+                    <span className="lp-arrow-slide" aria-hidden="true">→</span>
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div
+                id="lp-panel-predictions"
+                role="tabpanel"
+                aria-labelledby="lp-tab-predictions"
+                className="card lp-pred-card"
+              >
+                <div className="lp-pred-top">
+                  <div>
+                    <h3 className="card-title">Next open over</h3>
+                    <p className="card-subtitle">
+                      {score
+                        ? `Innings ${score.nextPrediction.innings} · Over ${score.nextPrediction.over + 1} · Pick 0–5, 6–10, or 11+ runs`
+                        : "Waiting for next open over"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-primary lp-pred-btn"
+                    onClick={onPlayPredictions}
+                  >
+                    {user ? "Predict now" : "Sign up & play"}
+                  </button>
+                </div>
+
+                <div className="lp-lb-head">
+                  <span className="lp-lb-title">Top 5 Leaderboard</span>
+                  <button
+                    type="button"
+                    className="btn-ghost-sm"
+                    onClick={() => void loadLb()}
+                    disabled={lbLoading}
+                  >
+                    {lbLoading ? "Updating…" : "Refresh"}
+                  </button>
+                </div>
+
+                {lbError ? (
+                  <div className="empty-inline error-inline">
+                    <span>{lbError}</span>
+                    <button type="button" className="btn-ghost-sm" onClick={() => void loadLb()}>
+                      Retry
+                    </button>
+                  </div>
+                ) : lbLoading && leaderboard.length === 0 ? (
+                  <div className="skeleton-list" aria-busy="true" aria-label="Loading leaderboard">
+                    <div className="skeleton-line" />
+                    <div className="skeleton-line" />
+                    <div className="skeleton-line" />
+                  </div>
+                ) : leaderboard.length === 0 ? (
+                  <div className="empty-inline">
+                    No scored predictions yet. Be the first on the board after the next over!
+                  </div>
+                ) : (
+                  <div className="table-scroll">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th scope="col" className="col-rank">#</th>
+                          <th scope="col" className="col-name">Player</th>
+                          <th scope="col" className="col-num">Played</th>
+                          <th scope="col" className="col-num">Pts</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {leaderboard.map((entry, idx) => (
+                          <tr key={`${entry.userId ?? entry.name}-${idx}`}>
+                            <td className="col-rank">
+                              <span className={`rank-badge ${idx < 3 ? "rank-top" : ""}`}>
+                                {idx + 1}
+                              </span>
+                            </td>
+                            <td className="col-name">
+                              <span className="player-name">{entry.name}</span>
+                            </td>
+                            <td className="col-num">{entry.played}</td>
+                            <td className="col-num cell-strong">{entry.points}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Features section with staggered children */}
+          <section
+            id="features"
+            data-reveal="section"
+            className="lp-section lp-reveal"
+            aria-labelledby="lp-features-title"
+          >
+            <div className="lp-section-head">
+              <div>
+                <h2 id="lp-features-title" className="lp-section-title">Built for live cricket</h2>
+                <p className="lp-section-sub">Real-time streaming today, with smart match tools next</p>
+              </div>
+            </div>
+
+            <div className="lp-features-grid">
+              {LIVE_FEATURES.map((feat, idx) => (
+                <article
+                  key={feat.title}
+                  className="card lp-feature-card lp-stagger-child"
+                  style={{ "--stagger-i": idx } as CSSProperties}
+                >
+                  <div className="lp-feature-icon">
+                    <FeatureIcon kind={feat.icon} />
+                  </div>
+                  <h3 className="lp-feature-title">{feat.title}</h3>
+                  <p className="lp-feature-copy">{feat.copy}</p>
+                </article>
+              ))}
+
+              {SOON_FEATURES.map((feat, idx) => (
+                <article
+                  key={feat.title}
+                  className="card lp-feature-card is-soon lp-stagger-child"
+                  style={{ "--stagger-i": LIVE_FEATURES.length + idx } as CSSProperties}
+                >
+                  <svg className="lp-soon-border" aria-hidden="true">
+                    <rect x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="15" />
+                  </svg>
+                  <div className="lp-soon-row">
+                    <span className="lp-soon-badge">Coming soon</span>
+                  </div>
+                  <h3 className="lp-feature-title">{feat.title}</h3>
+                  <p className="lp-feature-copy">{feat.copy}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          {/* Match highlights from real balls */}
+          <section
+            id="highlights"
+            data-reveal="section"
+            className="lp-section lp-reveal"
+            aria-labelledby="lp-highlights-title"
+          >
+            <div className="lp-section-head">
+              <div>
+                <h2 id="lp-highlights-title" className="lp-section-title">Match highlights</h2>
+                <p className="lp-section-sub">Latest wickets, fours, and sixes from the live stream</p>
+              </div>
+              <a
+                href="/match"
+                className="lp-inline-link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onWatchLive();
+                }}
+              >
+                Full feed <span className="lp-arrow-slide" aria-hidden="true">→</span>
+              </a>
+            </div>
+
+            {loading ? (
+              <div className="lp-hl-grid" aria-busy="true">
+                <div className="card skeleton-card"><div className="skeleton-line" /><div className="skeleton-line skeleton-short" /></div>
+                <div className="card skeleton-card"><div className="skeleton-line" /><div className="skeleton-line skeleton-short" /></div>
+              </div>
+            ) : error ? (
+              <div className="card empty-card">
+                <p className="empty-copy">Highlights will load once the live match connection recovers.</p>
+              </div>
+            ) : highlights.length === 0 ? (
+              <div className="card empty-card">
+                <div className="empty-title">Waiting for the first big moment</div>
+                <p className="empty-copy">
+                  Wickets, fours, and sixes from the live match appear here automatically.
+                </p>
+              </div>
+            ) : (
+              <div className="lp-hl-grid">
+                {highlights.map((ball, idx) => {
+                  const kind: "wicket" | "six" | "four" = ball.wicket
+                    ? "wicket"
+                    : ball.runs === 6
+                      ? "six"
+                      : "four";
+                  const label = kind === "wicket" ? "W" : kind === "six" ? "Six" : "Four";
+                  return (
+                    <article
+                      key={ball.seq}
+                      className={`card lp-hl-card hl-${kind} lp-stagger-child`}
+                      style={{ "--stagger-i": idx } as CSSProperties}
+                    >
+                      <div className="lp-hl-top">
+                        <span className={`lp-hl-badge hl-badge-${kind}`}>
+                          <FlashEventIcon kind={kind} />
+                          {label}
+                        </span>
+                        <span className="lp-hl-over">
+                          Rd {ball.round} · Inn {ball.innings} · {ball.over}.{ball.ball}
+                        </span>
+                      </div>
+                      <p className="lp-hl-text">{getBallCommentary(ball)}</p>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Closing CTA band with slow animated gradient */}
+          <section
+            data-reveal="section"
+            className="lp-cta-band lp-reveal"
+            aria-label="Get started"
+          >
+            <div className="lp-cta-content">
+              <h2 className="lp-cta-title">Follow every delivery live.</h2>
+              <p className="lp-cta-copy">
+                Jump straight into the live match centre with no sign-in needed, or create a free account to compete on over predictions.
+              </p>
+            </div>
+            <div className="lp-cta-actions">
+              <a
+                href="/match"
+                className="lp-btn-accent lp-btn-sheen"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onWatchLive();
+                }}
+              >
+                <span>Watch live score</span>
+                <span className="lp-arrow-slide" aria-hidden="true">→</span>
+              </a>
+              <button
+                type="button"
+                className="lp-btn-light"
+                onClick={onPlayPredictions}
+              >
+                <span>Play predictions</span>
+                <span className="lp-arrow-slide" aria-hidden="true">→</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      {/* Static, calm Multi-column Editorial Footer with left-to-right underline grow */}
+      <footer className="lp-footer">
+        <div className="lp-footer-inner">
+          <div className="lp-footer-top">
+            <span className="lp-footer-wordmark">KRIKBUZZ</span>
+            <div className="lp-footer-tagline-wrap">
+              <span className="lp-footer-tagline">THE HOME OF LIVE CRICKET</span>
+              <span className="lp-footer-subtag">SCORES · LIVE UPDATES · PREDICTIONS · HIGHLIGHTS</span>
+            </div>
+          </div>
+
+          <div className="lp-footer-cols">
+            <div className="lp-fcol">
+              <h3 className="lp-fcol-head">Watch</h3>
+              <button type="button" className="lp-fcol-link" onClick={onWatchLive}>Live Feed</button>
+              <button type="button" className="lp-fcol-link" onClick={onOpenScorecard}>Scorecard</button>
+              <button type="button" className="lp-fcol-link" onClick={() => scrollToSection("highlights")}>Highlights</button>
+            </div>
+
+            <div className="lp-fcol">
+              <h3 className="lp-fcol-head">Compete</h3>
+              <button type="button" className="lp-fcol-link" onClick={onPlayPredictions}>Predictions</button>
+              <button type="button" className="lp-fcol-link" onClick={() => scrollToSection("snapshot")}>Leaderboard</button>
+              <button type="button" className="lp-fcol-link" onClick={onOpenLogin}>Sign In</button>
+            </div>
+
+            <div className="lp-fcol">
+              <h3 className="lp-fcol-head">Discover</h3>
+              <button type="button" className="lp-fcol-link" onClick={() => scrollToSection("live-bar")}>Live Match</button>
+              <button type="button" className="lp-fcol-link" onClick={() => scrollToSection("features")}>Features</button>
+              <button type="button" className="lp-fcol-link" onClick={() => scrollToSection("snapshot")}>Snapshot</button>
+            </div>
+
+            <div className="lp-fcol">
+              <h3 className="lp-fcol-head">Coming Soon</h3>
+              <span className="lp-fcol-text">AI Commentary</span>
+              <span className="lp-fcol-text">Ask the Match</span>
+              <span className="lp-fcol-text">Fan Chat</span>
+            </div>
+
+            <div className="lp-fcol">
+              <h3 className="lp-fcol-head">About</h3>
+              <span className="lp-fcol-text">Real-time WebSocket Demo</span>
+              <span className="lp-fcol-text">Keyboard Accessible</span>
+            </div>
+          </div>
+
+          <div className="lp-footer-bottom">
+            <span className="lp-footer-locale">
+              TIMEZONE: <strong>{getTimezoneLabel()}</strong> · LANGUAGE: <strong>ENGLISH</strong>
+            </span>
+            <span className="lp-footer-copy">Krikbuzz Live</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

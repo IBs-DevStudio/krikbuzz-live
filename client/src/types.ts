@@ -1,0 +1,69 @@
+export type PredictionBucket = "0-5" | "6-10" | "11+";
+
+export type NextPrediction = {
+  round?: number;
+  innings: number;
+  over: number; // 0-based (0..4)
+};
+
+export type MatchState = {
+  matchId?: string;
+  teamA: string;
+  teamB: string;
+  round: number;
+  innings: number;
+  runs: number;
+  wickets: number;
+  overs: string;
+  runRate: number;
+  lastSeq: number;
+  nextPrediction: NextPrediction;
+};
+
+export type BallEvent = {
+  type?: "ball";
+  seq: number;
+  round: number;
+  innings: number;
+  over: number; // 0-based
+  ball: number; // 1-based within over
+  legal: boolean;
+  runs: number;
+  extra: string | null; // "wide" | "noball" | null
+  extraRuns: number;
+  wicket: boolean;
+  batter: string;
+  bowler: string;
+  commentary?: string | null;
+  createdAt?: string;
+};
+
+export type AuthUser = {
+  id: number;
+  email: string;
+  name: string;
+  role: string;
+};
+
+export type AuthResponse = {
+  token: string;
+  user: AuthUser;
+};
+
+export type LeaderboardEntry = {
+  userId?: number;
+  name: string;
+  points: number;
+  played: number;
+};
+
+export type ConnectionStatus = "connecting" | "live" | "reconnecting";
+
+export type TabId = "feed" | "scorecard" | "predict";
+
+export type FlashEvent = {
+  id: number;
+  kind: "four" | "six" | "wicket";
+  label: string;
+  detail: string;
+};
