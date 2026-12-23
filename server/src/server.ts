@@ -22,6 +22,7 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 const server = http.createServer(app); // the WebSocket hub attaches to this tomorrow
+attachHub(server);
 
 async function main() {
   await bootstrap();
@@ -31,4 +32,3 @@ async function main() {
 }
 main().catch((e) => { console.error(e); process.exit(1); });
 
-attachHub(server);
