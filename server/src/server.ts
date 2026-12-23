@@ -6,6 +6,7 @@ import { authRouter } from "./auth";
 import { matchesRouter } from "./matches";
 import { bootstrap } from "./bootstrap";
 import { startSimulator } from "./simulator";
+import { attachHub } from "./hub";
 
 const app = express();
 app.use(cors());
@@ -29,3 +30,5 @@ async function main() {
   server.listen(port, () => console.log(`API on :${port}`));
 }
 main().catch((e) => { console.error(e); process.exit(1); });
+
+attachHub(server);
