@@ -85,14 +85,7 @@ export function MatchNavbar({
             }}
             aria-label={`Krikbuzz home — status ${statusText}`}
           >
-            <span className="mc-logo-wrap">
-              <BrandEmblem />
-              <span
-                className={`mc-live-dot dot-${status}`}
-                aria-hidden="true"
-                title={statusText}
-              />
-            </span>
+            <BrandEmblem />
             <span className="mc-wordmark">Krikbuzz</span>
           </a>
         </div>

@@ -16,6 +16,8 @@ type MatchHeaderProps = {
   flash: FlashEvent | null;
   activeTab: TabId;
   onTabChange: (tab: TabId) => void;
+  mobileScoreSubTab?: "stats" | "squads";
+  onMobileScoreSubTabChange?: (sub: "stats" | "squads") => void;
   showTabs: boolean;
   user: AuthUser | null;
   onOpenAuth: () => void;
@@ -106,6 +108,8 @@ export function MatchHeader({
   flash,
   activeTab,
   onTabChange,
+  mobileScoreSubTab = "stats",
+  onMobileScoreSubTabChange,
   showTabs,
   user,
   onOpenAuth,
@@ -205,12 +209,16 @@ export function MatchHeader({
     </button>
   );
 
-  const handleBottomNav = (target: "score" | TabId) => {
-    if (target === "score") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
+  const handleBottomNav = (target: "stats" | "squads" | "feed" | "predict") => {
+    if (target === "stats") {
+      onMobileScoreSubTabChange?.("stats");
+      onTabChange("scorecard");
+    } else if (target === "squads") {
+      onMobileScoreSubTabChange?.("squads");
+      onTabChange("scorecard");
+    } else {
+      onTabChange(target);
     }
-    onTabChange(target);
     const el = document.querySelector(".main-content");
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -251,12 +259,10 @@ export function MatchHeader({
                     aria-label="Back to Krikbuzz home"
                   >
                     <BrandEmblem />
-                    <span className="brand-title">Krikbuzz</span>
                   </a>
                 ) : (
                   <div className="pmc-brand-line">
                     <BrandEmblem />
-                    <span className="brand-title">Krikbuzz</span>
                   </div>
                 )}
                 {score && (
@@ -447,14 +453,30 @@ export function MatchHeader({
         <nav className="mobile-bottom-bar" aria-label="Quick navigation">
           <button
             type="button"
-            className="mb-btn"
-            onClick={() => handleBottomNav("score")}
+            className={`mb-btn ${activeTab === "scorecard" && mobileScoreSubTab !== "squads" ? "is-active" : ""}`}
+            onClick={() => handleBottomNav("stats")}
+            aria-current={activeTab === "scorecard" && mobileScoreSubTab !== "squads" ? "page" : undefined}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="2" />
-              <path d="M12 8v4l3 2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M18 20V10" />
+              <path d="M12 20V4" />
+              <path d="M6 20v-6" />
             </svg>
-            <span>Score</span>
+            <span>Stats</span>
+          </button>
+          <button
+            type="button"
+            className={`mb-btn ${activeTab === "scorecard" && mobileScoreSubTab === "squads" ? "is-active" : ""}`}
+            onClick={() => handleBottomNav("squads")}
+            aria-current={activeTab === "scorecard" && mobileScoreSubTab === "squads" ? "page" : undefined}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="3.5" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.5a3.5 3.5 0 0 1 0 6.8" />
+            </svg>
+            <span>Squad Info</span>
           </button>
           <button
             type="button"
@@ -466,18 +488,6 @@ export function MatchHeader({
               <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
             <span>Feed</span>
-          </button>
-          <button
-            type="button"
-            className={`mb-btn ${activeTab === "scorecard" ? "is-active" : ""}`}
-            onClick={() => handleBottomNav("scorecard")}
-            aria-current={activeTab === "scorecard" ? "page" : undefined}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="2" />
-              <path d="M4 10h16M10 10v10" stroke="currentColor" strokeWidth="2" />
-            </svg>
-            <span>Card</span>
           </button>
           <button
             type="button"

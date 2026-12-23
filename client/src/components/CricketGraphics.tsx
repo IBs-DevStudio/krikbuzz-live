@@ -1,31 +1,13 @@
 export function BrandEmblem() {
   return (
-    <svg
+    <img
       className="brand-emblem"
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
+      src="/cricket-logo.png"
+      alt=""
+      width={48}
+      height={48}
       aria-hidden="true"
-    >
-      {/* Cricket ball with curved seam */}
-      <circle cx="12" cy="12" r="9.5" fill="rgba(255,255,255,0.16)" stroke="#FFFFFF" strokeWidth="1.6" />
-      <path
-        d="M5.6 6.4C9.2 9.4 14.8 14.6 18.4 17.6"
-        stroke="#5EF29E"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeDasharray="2.2 2.2"
-      />
-      <path
-        d="M6.4 5.2C10 8.2 15.6 13.4 19.2 16.4"
-        stroke="#FFFFFF"
-        strokeWidth="1"
-        strokeOpacity="0.65"
-        strokeLinecap="round"
-        strokeDasharray="1.8 2.4"
-      />
-    </svg>
+    />
   );
 }
 

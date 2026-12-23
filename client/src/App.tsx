@@ -6,6 +6,7 @@ import { MatchHeader } from "./components/MatchHeader";
 import { MatchNavbar } from "./components/MatchNavbar";
 import { PredictTab } from "./components/PredictTab";
 import { ScorecardTab } from "./components/ScorecardTab";
+import { SquadsPanel } from "./components/SquadsPanel";
 import { useMatchLive } from "./hooks/useMatchLive";
 import { loadAuth, saveAuth } from "./lib/storage";
 import type { AuthResponse, TabId } from "./types";
@@ -45,6 +46,10 @@ export function App() {
   const initial = readRoute();
   const [route, setRoute] = useState<"/" | "/match">(initial.path);
   const [activeTab, setActiveTab] = useState<TabId>(initial.tab ?? "feed");
+  const [sideTab, setSideTab] = useState<"stats" | "squads" | "predict">(
+    initial.tab === "predict" ? "predict" : "stats",
+  );
+  const [mobileScoreSubTab, setMobileScoreSubTab] = useState<"stats" | "squads">("stats");
   const [auth, setAuth] = useState<AuthResponse | null>(() => loadAuth());
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
@@ -61,7 +66,10 @@ export function App() {
       window.history.pushState({}, "", url);
     }
     setRoute(nextPath);
-    if (tab) setActiveTab(tab);
+    if (tab) {
+      setActiveTab(tab);
+      if (tab === "predict") setSideTab("predict");
+    }
     window.scrollTo({ top: 0 });
   }, []);
 
@@ -69,7 +77,10 @@ export function App() {
     const onPopState = () => {
       const next = readRoute();
       setRoute(next.path);
-      if (next.tab) setActiveTab(next.tab);
+      if (next.tab) {
+        setActiveTab(next.tab);
+        if (next.tab === "predict") setSideTab("predict");
+      }
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -153,6 +164,8 @@ export function App() {
             flash={live.flash}
             activeTab={activeTab}
             onTabChange={setActiveTab}
+            mobileScoreSubTab={mobileScoreSubTab}
+            onMobileScoreSubTabChange={setMobileScoreSubTab}
             showTabs={!isDesktop}
             user={auth?.user ?? null}
             onOpenAuth={handleOpenLogin}
@@ -204,8 +217,21 @@ export function App() {
             ) : isDesktop ? (
               <div className="desktop-grid">
                 <div className="desktop-col-feed">
-                  <div className="section-label-row">
-                    <h2 className="section-heading">Live Ball-by-Ball</h2>
+                  <div className="feed-header-bar">
+                    <div className="feed-header-left">
+                      <span className="feed-header-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="12" cy="12" r="9" />
+                          <path d="M7.5 6.5c2 3.5 2 7.5 0 11" />
+                          <path d="M16.5 6.5c-2 3.5-2 7.5 0 11" />
+                        </svg>
+                      </span>
+                      <h2 className="section-heading">Live Ball-by-Ball</h2>
+                    </div>
+                    <span className="feed-header-pill">
+                      <span className="feed-header-dot" aria-hidden="true" />
+                      {live.balls.length} {live.balls.length === 1 ? "ball" : "balls"}
+                    </span>
                   </div>
                   <FeedTab
                     balls={live.balls}
@@ -215,32 +241,102 @@ export function App() {
                   />
                 </div>
 
-                <aside className="desktop-col-side" aria-label="Scorecard and Predictions">
-                  <div className="section-label-row">
-                    <h2 className="section-heading">Scorecard &amp; Stats</h2>
-                  </div>
-                  <ScorecardTab
-                    balls={live.balls}
-                    score={live.score}
-                    teamA={live.teamA}
-                    teamB={live.teamB}
-                    initialReplaySeq={live.initialReplaySeq}
-                    asPanel={false}
-                  />
+                <aside className="desktop-col-side" aria-label="Stats, Squads, and Predictions">
+                  <div
+                    className="side-switcher"
+                    role="tablist"
+                    aria-label="Match insights"
+                    style={{ "--side-idx": sideTab === "stats" ? 0 : sideTab === "squads" ? 1 : 2 } as React.CSSProperties}
+                  >
+                    <span className="side-switcher-thumb" aria-hidden="true" />
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={sideTab === "stats"}
+                      className={`side-switcher-btn ${sideTab === "stats" ? "is-active" : ""}`}
+                      onClick={() => setSideTab("stats")}
+                    >
+                      <span className="side-switcher-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M18 20V10" />
+                          <path d="M12 20V4" />
+                          <path d="M6 20v-6" />
+                        </svg>
+                      </span>
+                      <span className="side-switcher-label">Stats</span>
+                    </button>
 
-                  <div className="section-label-row section-label-spaced">
-                    <h2 className="section-heading">Predict &amp; Leaderboard</h2>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={sideTab === "squads"}
+                      className={`side-switcher-btn ${sideTab === "squads" ? "is-active" : ""}`}
+                      onClick={() => setSideTab("squads")}
+                    >
+                      <span className="side-switcher-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                          <circle cx="9" cy="7" r="3.5" />
+                          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                          <path d="M16 3.5a3.5 3.5 0 0 1 0 6.8" />
+                        </svg>
+                      </span>
+                      <span className="side-switcher-label">Squad Info</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={sideTab === "predict"}
+                      className={`side-switcher-btn ${sideTab === "predict" ? "is-active" : ""}`}
+                      onClick={() => setSideTab("predict")}
+                    >
+                      <span className="side-switcher-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                          <path d="M4 22h16" />
+                          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                        </svg>
+                      </span>
+                      <span className="side-switcher-label">Predict</span>
+                    </button>
                   </div>
-                  <PredictTab
-                    matchId={MATCH_ID}
-                    score={live.score}
-                    token={auth?.token ?? null}
-                    user={auth?.user ?? null}
-                    completedOverCount={live.completedOverCount}
-                    onRequireAuth={handleOpenLogin}
-                    onAuthExpired={handleLogout}
-                    asPanel={false}
-                  />
+
+                  <div key={sideTab} className="side-panel-stage" role="tabpanel">
+                    {sideTab === "stats" && (
+                      <ScorecardTab
+                        balls={live.balls}
+                        score={live.score}
+                        teamA={live.teamA}
+                        teamB={live.teamB}
+                        initialReplaySeq={live.initialReplaySeq}
+                        asPanel={false}
+                      />
+                    )}
+                    {sideTab === "squads" && (
+                      <SquadsPanel
+                        balls={live.balls}
+                        score={live.score}
+                        teamA={live.teamA}
+                        teamB={live.teamB}
+                      />
+                    )}
+                    {sideTab === "predict" && (
+                      <PredictTab
+                        matchId={MATCH_ID}
+                        score={live.score}
+                        token={auth?.token ?? null}
+                        user={auth?.user ?? null}
+                        completedOverCount={live.completedOverCount}
+                        onRequireAuth={handleOpenLogin}
+                        onAuthExpired={handleLogout}
+                        asPanel={false}
+                      />
+                    )}
+                  </div>
                 </aside>
               </div>
             ) : (
@@ -254,14 +350,73 @@ export function App() {
                   />
                 )}
                 {activeTab === "scorecard" && (
-                  <ScorecardTab
-                    balls={live.balls}
-                    score={live.score}
-                    teamA={live.teamA}
-                    teamB={live.teamB}
-                    initialReplaySeq={live.initialReplaySeq}
-                    asPanel
-                  />
+                  <div className="tab-panel">
+                    <div
+                      className="side-switcher side-switcher--compact"
+                      role="tablist"
+                      aria-label="Scorecard and Squad Info"
+                      style={
+                        {
+                          "--side-idx": mobileScoreSubTab === "stats" ? 0 : 1,
+                          "--side-count": 2,
+                        } as React.CSSProperties
+                      }
+                    >
+                      <span className="side-switcher-thumb" aria-hidden="true" />
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={mobileScoreSubTab === "stats"}
+                        className={`side-switcher-btn ${mobileScoreSubTab === "stats" ? "is-active" : ""}`}
+                        onClick={() => setMobileScoreSubTab("stats")}
+                      >
+                        <span className="side-switcher-icon" aria-hidden="true">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M18 20V10" />
+                            <path d="M12 20V4" />
+                            <path d="M6 20v-6" />
+                          </svg>
+                        </span>
+                        <span className="side-switcher-label">Stats</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={mobileScoreSubTab === "squads"}
+                        className={`side-switcher-btn ${mobileScoreSubTab === "squads" ? "is-active" : ""}`}
+                        onClick={() => setMobileScoreSubTab("squads")}
+                      >
+                        <span className="side-switcher-icon" aria-hidden="true">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="3.5" />
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                            <path d="M16 3.5a3.5 3.5 0 0 1 0 6.8" />
+                          </svg>
+                        </span>
+                        <span className="side-switcher-label">Squad Info</span>
+                      </button>
+                    </div>
+                    <div key={mobileScoreSubTab} className="side-panel-stage">
+                      {mobileScoreSubTab === "stats" ? (
+                        <ScorecardTab
+                          balls={live.balls}
+                          score={live.score}
+                          teamA={live.teamA}
+                          teamB={live.teamB}
+                          initialReplaySeq={live.initialReplaySeq}
+                          asPanel={false}
+                        />
+                      ) : (
+                        <SquadsPanel
+                          balls={live.balls}
+                          score={live.score}
+                          teamA={live.teamA}
+                          teamB={live.teamB}
+                        />
+                      )}
+                    </div>
+                  </div>
                 )}
                 {activeTab === "predict" && (
                   <PredictTab

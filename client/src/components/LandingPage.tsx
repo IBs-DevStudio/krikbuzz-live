@@ -311,7 +311,7 @@ export function LandingPage({
       <header className={`lp-nav ${scrolled ? "is-scrolled" : ""}`}>
         <div className="lp-nav-inner">
           <a
-            href="/"
+            href=""
             className="lp-brand-link"
             onClick={(e) => {
               e.preventDefault();
