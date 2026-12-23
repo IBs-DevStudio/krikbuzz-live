@@ -2840,10 +2840,15 @@ input:focus-visible {
   text-shadow: none;
 }
 
-.lp-team-total {
+.lp-live-card .lp-team-total {
   color: #ffffff;
+  background: rgba(0, 0, 0, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  text-shadow: none;
 }
 
 .lp-score-mid {
@@ -2862,7 +2867,7 @@ input:focus-visible {
 
 .lp-score-ov {
   display: inline-block;
-  margin-top: 6px;
+  margin-top: 9px;
   padding: 3px 12px;
   border-radius: var(--radius-pill);
   background: rgba(0, 0, 0, 0.45);
@@ -5281,9 +5286,10 @@ input:focus-visible {
 
 .lp-eyebrow-glow {
   display: inline-block;
-  padding: 3px 9px;
+  padding: 4px 10px;
   border-radius: 4px;
-  background: rgba(94, 242, 158, 0.14);
+  background: rgba(94, 242, 158, 0.12);
+  border: 1px solid rgba(94, 242, 158, 0.38);
   animation: eyebrowPulse 2.8s ease-in-out infinite;
 }
 
@@ -5291,12 +5297,19 @@ input:focus-visible {
   0%,
   100% {
     opacity: 0.9;
-    box-shadow: 0 0 0 0 rgba(94, 242, 158, 0.25);
+    border-color: rgba(94, 242, 158, 0.35);
   }
   50% {
     opacity: 1;
-    box-shadow: 0 0 16px 2px rgba(94, 242, 158, 0.32);
+    border-color: rgba(94, 242, 158, 0.72);
   }
+}
+
+.lp-hero-enter-headline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 /* Hero one-time staggered entrance (only when JS motion active so no-JS stays visible) */
@@ -5327,17 +5340,13 @@ input:focus-visible {
   }
 }
 
-/* Hero & Snapshot score tick + flash */
+/* Hero & Snapshot score tick + flash (in-place, zero vertical overlap) */
 .lp-score-tick-run {
-  display: inline-flex;
-  align-items: center;
-  animation: scoreFlipRun 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: scoreFlipRun 320ms ease-out;
 }
 
 .lp-score-tick-wicket {
-  display: inline-flex;
-  align-items: center;
-  animation: scoreFlipWicket 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: scoreFlipWicket 360ms ease-out;
 }
 
 .lp-score-flash-run {
@@ -5358,25 +5367,31 @@ input:focus-visible {
 
 @keyframes scoreFlipRun {
   0% {
-    opacity: 0.4;
-    transform: translateY(6px) scale(0.95);
+    transform: scale(1);
+    color: #5ef29e;
+  }
+  45% {
+    transform: scale(1.04);
     color: #5ef29e;
   }
   100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: scale(1);
+    color: #ffffff;
   }
 }
 
 @keyframes scoreFlipWicket {
   0% {
-    opacity: 0.4;
-    transform: translateY(-6px) scale(1.06);
+    transform: scale(1);
+    color: #ff6b6b;
+  }
+  45% {
+    transform: scale(1.05);
     color: #ff6b6b;
   }
   100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: scale(1);
+    color: #ffffff;
   }
 }
 
@@ -5770,6 +5785,437 @@ input:focus-visible {
   .lp-hl-card,
   .lp-hl-card::before,
   .lp-fcol-link::after {
+    transition: none !important;
+  }
+}
+
+/* =====================================================
+   Pastel Illustrated Bento Grid (#features)
+   Inspired by image 2 reference
+   ===================================================== */
+
+.lp-bento-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .lp-bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+.lp-bento-card {
+  position: relative;
+  border-radius: 20px;
+  padding: 28px 24px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(23, 20, 43, 0.06);
+  box-shadow: 0 4px 16px rgba(23, 20, 43, 0.04);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    opacity 440ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-bento-card:hover {
+  transform: translate3d(0, -3px, 0);
+  box-shadow: 0 14px 30px rgba(23, 20, 43, 0.09);
+}
+
+/* Pastel surfaces matching reference image 2 */
+.bento-sky {
+  background: linear-gradient(180deg, #ebf1fb 0%, #e1eaf8 100%);
+}
+
+.bento-sand {
+  background: linear-gradient(180deg, #f7f3e1 0%, #f1ebd2 100%);
+  padding-top: 26px;
+  padding-bottom: 26px;
+}
+
+.bento-mint {
+  background: linear-gradient(180deg, #e5f3de 0%, #d9edd0 100%);
+  padding-top: 24px;
+  padding-bottom: 26px;
+}
+
+.bento-rose {
+  background: linear-gradient(180deg, #f9ebf6 0%, #f4e1f0 100%);
+}
+
+.bento-teal {
+  background: linear-gradient(180deg, #e8f4f2 0%, #dceee9 100%);
+}
+
+.bento-lavender {
+  background: linear-gradient(180deg, #eeecfc 0%, #e5e2f9 100%);
+}
+
+.lp-bento-card.is-soon {
+  border-color: transparent;
+}
+
+.lp-bento-copy-center {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  max-width: 390px;
+  margin: 0 auto;
+}
+
+.lp-bento-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #17142b;
+}
+
+.lp-bento-copy {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #3d3954;
+}
+
+.lp-bento-link {
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1b4db1;
+  text-decoration: none;
+}
+
+.lp-bento-link-btn {
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  color: #176b3a;
+}
+
+.lp-bento-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lp-bento-link:hover .lp-arrow-slide {
+  transform: translateX(4px);
+}
+
+.lp-bento-art {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Art 1: Over Stream workflow tree */
+.bento-flow-root {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  color: #17142b;
+  box-shadow: 0 4px 12px rgba(23, 20, 43, 0.08);
+}
+
+.bento-flow-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #35209a;
+}
+
+.bento-flow-lines {
+  width: 240px;
+  max-width: 100%;
+  height: 22px;
+  display: block;
+}
+
+.bento-flow-cards {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bento-mini-card {
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 12px 12px 0 0;
+  padding: 10px 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-shadow: 0 2px 10px rgba(23, 20, 43, 0.06);
+}
+
+.bento-mini-card.is-featured {
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(53, 32, 154, 0.12);
+}
+
+.bmc-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bmc-tag.tag-green {
+  color: #176b3a;
+}
+
+.bmc-tag.tag-accent {
+  color: #35209a;
+}
+
+.bmc-tag.tag-red {
+  color: #c62828;
+}
+
+.bmc-line {
+  height: 6px;
+  border-radius: 999px;
+  background: #ecebf2;
+  width: 100%;
+}
+
+.bmc-line.short {
+  width: 65%;
+}
+
+/* Art 2: Reconnect sequence pips */
+.bento-art-top {
+  gap: 10px;
+  padding: 6px 0 4px;
+}
+
+.bento-sync-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bento-seq-node {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1.5px solid rgba(23, 20, 43, 0.09);
+  color: #3d3954;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 10px rgba(23, 20, 43, 0.06);
+}
+
+.bento-seq-node.is-center {
+  width: 48px;
+  height: 48px;
+  background: #ffffff;
+  color: var(--accent);
+  border: 2px solid #e0c86d;
+  box-shadow: 0 0 0 4px rgba(224, 200, 109, 0.25), 0 6px 14px rgba(23, 20, 43, 0.08);
+}
+
+.bento-sync-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #17142b;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(23, 20, 43, 0.08);
+}
+
+/* Art 3: Mint floating prediction pills over vertical stripes */
+.bento-mint-lanes {
+  width: 100%;
+  padding: 12px 10px;
+  border-radius: 14px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(23, 107, 58, 0.07) 0px,
+    rgba(23, 107, 58, 0.07) 1px,
+    transparent 1px,
+    transparent 36px
+  );
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bento-pill-float {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(23, 107, 58, 0.26);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #134e2a;
+  width: fit-content;
+}
+
+.bento-pill-float.pill-left {
+  align-self: flex-start;
+}
+
+.bento-pill-float.pill-right {
+  align-self: flex-end;
+}
+
+.bento-pill-float.pill-center {
+  align-self: center;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(23, 107, 58, 0.12);
+}
+
+.bpf-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.bpf-dot.dot-muted {
+  background: #6b7280;
+}
+
+.bpf-dot.dot-green {
+  background: #176b3a;
+}
+
+.bpf-dot.dot-purple {
+  background: #35209a;
+}
+
+/* Art 4: AI commentary template peek cards */
+.bento-templates-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.bento-tpl-card {
+  background: rgba(255, 255, 255, 0.88);
+  border-radius: 12px 12px 0 0;
+  padding: 10px 10px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-shadow: 0 3px 12px rgba(23, 20, 43, 0.06);
+}
+
+.bento-tpl-card.is-mid {
+  background: #ffffff;
+  padding-bottom: 22px;
+}
+
+.btpl-bar {
+  height: 4px;
+  width: 55%;
+  border-radius: 999px;
+}
+
+.btpl-bar.bar-rose {
+  background: #e1749c;
+}
+
+.btpl-bar.bar-purple {
+  background: #6b52db;
+}
+
+.btpl-bar.bar-indigo {
+  background: #4e73df;
+}
+
+/* Art 5 & 6: Ask the match + Fan chat bottom previews */
+.bento-chat-preview {
+  width: 100%;
+  max-width: 300px;
+  background: #ffffff;
+  border-radius: 14px 14px 0 0;
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-shadow: 0 3px 12px rgba(23, 20, 43, 0.07);
+}
+
+.bcp-q {
+  align-self: flex-end;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 10px 10px 2px 10px;
+}
+
+.bcp-a {
+  align-self: flex-start;
+  background: #f3f3f8;
+  color: #3d3954;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 10px 10px 10px 2px;
+}
+
+.bento-reactions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 10px 18px;
+}
+
+.breact-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #17142b;
+  font-size: 11.5px;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(23, 20, 43, 0.07);
+}
+
+.breact-pill.is-accent {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-bento-card {
     transition: none !important;
   }
 }

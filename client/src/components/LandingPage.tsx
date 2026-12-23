@@ -37,39 +37,6 @@ type LandingPageProps = {
 
 type CardMode = "score" | "predictions";
 
-const LIVE_FEATURES = [
-  {
-    icon: "live",
-    title: "Live ball-by-ball",
-    copy: "Every delivery streams straight in over WebSocket with instant score ticks, boundaries, and wickets.",
-  },
-  {
-    icon: "reconnect",
-    title: "Reconnect catch-up",
-    copy: "If your connection drops, the app reconnects from the last sequence received so no ball is missed or duplicated.",
-  },
-  {
-    icon: "predict",
-    title: "Over predictions",
-    copy: "Pick the run bucket (0–5, 6–10, or 11+) before an over starts and score points on the live leaderboard.",
-  },
-] as const;
-
-const SOON_FEATURES = [
-  {
-    title: "AI commentary",
-    copy: "Rich context-aware delivery summaries and momentum reads generated live.",
-  },
-  {
-    title: "Ask the match",
-    copy: "Query partnerships, over breakdowns, and turning points in plain English.",
-  },
-  {
-    title: "Fan chat",
-    copy: "Match-synced reactions with supporters following the same over in real time.",
-  },
-] as const;
-
 function getTimezoneLabel(): string {
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -620,7 +587,6 @@ export function LandingPage({
                       <>
                         <span className="lp-hs-hatch" aria-hidden="true" />
                         <span
-                          key={isBattingA && scorePulse ? `a-${scorePulse.key}` : "a"}
                           className={`lp-hs-meta ${
                             isBattingA && scorePulse ? `lp-score-tick-${scorePulse.kind}` : ""
                           }`}
@@ -637,7 +603,6 @@ export function LandingPage({
                       <>
                         <span className="lp-hs-hatch" aria-hidden="true" />
                         <span
-                          key={isBattingB && scorePulse ? `b-${scorePulse.key}` : "b"}
                           className={`lp-hs-meta ${
                             isBattingB && scorePulse ? `lp-score-tick-${scorePulse.kind}` : ""
                           }`}
@@ -776,7 +741,6 @@ export function LandingPage({
 
                   <div className="lp-score-mid">
                     <div
-                      key={scorePulse ? `snap-${scorePulse.key}` : "snap"}
                       className={`lp-score-big ${
                         scorePulse ? `lp-score-tick-${scorePulse.kind}` : ""
                       }`}
@@ -931,7 +895,7 @@ export function LandingPage({
             )}
           </section>
 
-          {/* Features section with staggered children */}
+          {/* Bento Grid: Built for live cricket */}
           <section
             id="features"
             data-reveal="section"
@@ -945,37 +909,206 @@ export function LandingPage({
               </div>
             </div>
 
-            <div className="lp-features-grid">
-              {LIVE_FEATURES.map((feat, idx) => (
-                <article
-                  key={feat.title}
-                  className="card lp-feature-card lp-stagger-child"
-                  style={{ "--stagger-i": idx } as CSSProperties}
-                >
-                  <div className="lp-feature-icon">
-                    <FeatureIcon kind={feat.icon} />
-                  </div>
-                  <h3 className="lp-feature-title">{feat.title}</h3>
-                  <p className="lp-feature-copy">{feat.copy}</p>
-                </article>
-              ))}
+            <div className="lp-bento-grid">
+              {/* 1. Live ball-by-ball (Blue-indigo pastel, text top + workflow diagram bottom) */}
+              <article
+                className="lp-bento-card bento-sky lp-stagger-child"
+                style={{ "--stagger-i": 0 } as CSSProperties}
+              >
+                <div className="lp-bento-copy-center">
+                  <h3 className="lp-bento-title">Live ball-by-ball</h3>
+                  <p className="lp-bento-copy">
+                    Every delivery streams straight in over WebSocket with instant score ticks, boundaries, and wickets.
+                  </p>
+                  <a
+                    href="/match"
+                    className="lp-bento-link"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onWatchLive();
+                    }}
+                  >
+                    Open feed <span className="lp-arrow-slide" aria-hidden="true">→</span>
+                  </a>
+                </div>
 
-              {SOON_FEATURES.map((feat, idx) => (
-                <article
-                  key={feat.title}
-                  className="card lp-feature-card is-soon lp-stagger-child"
-                  style={{ "--stagger-i": LIVE_FEATURES.length + idx } as CSSProperties}
-                >
-                  <svg className="lp-soon-border" aria-hidden="true">
-                    <rect x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="15" />
-                  </svg>
-                  <div className="lp-soon-row">
-                    <span className="lp-soon-badge">Coming soon</span>
+                <div className="lp-bento-art bento-art-bottom" aria-hidden="true">
+                  <div className="bento-flow-root">
+                    <span className="bento-flow-dot" />
+                    <span>Over Stream</span>
                   </div>
-                  <h3 className="lp-feature-title">{feat.title}</h3>
-                  <p className="lp-feature-copy">{feat.copy}</p>
-                </article>
-              ))}
+                  <svg className="bento-flow-lines" viewBox="0 0 260 24" fill="none">
+                    <path d="M130 0 V10 H36 V24" stroke="#6E8EE6" strokeWidth="1.4" />
+                    <path d="M130 0 V24" stroke="#6E8EE6" strokeWidth="1.4" />
+                    <path d="M130 0 V10 H224 V24" stroke="#6E8EE6" strokeWidth="1.4" />
+                  </svg>
+                  <div className="bento-flow-cards">
+                    <div className="bento-mini-card">
+                      <span className="bmc-tag tag-green">● FOUR</span>
+                      <span className="bmc-line" />
+                      <span className="bmc-line short" />
+                    </div>
+                    <div className="bento-mini-card is-featured">
+                      <span className="bmc-tag tag-accent">● LIVE BALL</span>
+                      <span className="bmc-line" />
+                      <span className="bmc-line short" />
+                    </div>
+                    <div className="bento-mini-card">
+                      <span className="bmc-tag tag-red">● WICKET</span>
+                      <span className="bmc-line" />
+                      <span className="bmc-line short" />
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              {/* 2. Reconnect catch-up (Warm sand pastel, visual pips top + text bottom) */}
+              <article
+                className="lp-bento-card bento-sand lp-stagger-child"
+                style={{ "--stagger-i": 1 } as CSSProperties}
+              >
+                <div className="lp-bento-art bento-art-top" aria-hidden="true">
+                  <div className="bento-sync-row">
+                    <span className="bento-seq-node">4.1</span>
+                    <span className="bento-seq-node">4.2</span>
+                    <span className="bento-seq-node is-center">
+                      <FeatureIcon kind="reconnect" />
+                    </span>
+                    <span className="bento-seq-node">4.3</span>
+                    <span className="bento-seq-node">4.4</span>
+                  </div>
+                  <div className="bento-sync-pill">
+                    <span>✓ Synced from last seq</span>
+                  </div>
+                </div>
+
+                <div className="lp-bento-copy-center">
+                  <h3 className="lp-bento-title">Reconnect catch-up</h3>
+                  <p className="lp-bento-copy">
+                    If your connection drops, the app reconnects from the last sequence received so no ball is missed or duplicated.
+                  </p>
+                </div>
+              </article>
+
+              {/* 3. Over predictions (Soft mint green, floating bucket pills top + text bottom) */}
+              <article
+                className="lp-bento-card bento-mint lp-stagger-child"
+                style={{ "--stagger-i": 2 } as CSSProperties}
+              >
+                <div className="lp-bento-art bento-art-top bento-mint-lanes" aria-hidden="true">
+                  <div className="bento-pill-float pill-left">
+                    <span className="bpf-dot dot-muted" />
+                    <span>0–5 · Quiet over</span>
+                  </div>
+                  <div className="bento-pill-float pill-right">
+                    <span className="bpf-dot dot-green" />
+                    <span>11+ · Big over</span>
+                  </div>
+                  <div className="bento-pill-float pill-center">
+                    <span className="bpf-dot dot-purple" />
+                    <span>6–10 · +10 pts exact</span>
+                  </div>
+                </div>
+
+                <div className="lp-bento-copy-center">
+                  <h3 className="lp-bento-title">Over predictions</h3>
+                  <p className="lp-bento-copy">
+                    Pick the run bucket (0–5, 6–10, or 11+) before an over starts and score points on the live leaderboard.
+                  </p>
+                  <button
+                    type="button"
+                    className="lp-bento-link lp-bento-link-btn"
+                    onClick={onPlayPredictions}
+                  >
+                    Play predictions <span className="lp-arrow-slide" aria-hidden="true">→</span>
+                  </button>
+                </div>
+              </article>
+
+              {/* 4. AI commentary — Coming soon (Soft rose-lavender, text top + 3 preview cards bottom) */}
+              <article
+                className="lp-bento-card bento-rose is-soon lp-stagger-child"
+                style={{ "--stagger-i": 3 } as CSSProperties}
+              >
+                <svg className="lp-soon-border" aria-hidden="true">
+                  <rect x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="19" />
+                </svg>
+                <div className="lp-bento-copy-center">
+                  <span className="lp-soon-badge">Coming soon</span>
+                  <h3 className="lp-bento-title">AI commentary</h3>
+                  <p className="lp-bento-copy">
+                    Rich context-aware delivery summaries and momentum reads generated live.
+                  </p>
+                </div>
+
+                <div className="lp-bento-art bento-art-bottom" aria-hidden="true">
+                  <div className="bento-templates-row">
+                    <div className="bento-tpl-card">
+                      <span className="btpl-bar bar-rose" />
+                      <span className="bmc-line" />
+                      <span className="bmc-line short" />
+                    </div>
+                    <div className="bento-tpl-card is-mid">
+                      <span className="btpl-bar bar-purple" />
+                      <span className="bmc-line" />
+                      <span className="bmc-line" />
+                      <span className="bmc-line short" />
+                    </div>
+                    <div className="bento-tpl-card">
+                      <span className="btpl-bar bar-indigo" />
+                      <span className="bmc-line" />
+                      <span className="bmc-line short" />
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              {/* 5. Ask the match — Coming soon */}
+              <article
+                className="lp-bento-card bento-teal is-soon lp-stagger-child"
+                style={{ "--stagger-i": 4 } as CSSProperties}
+              >
+                <svg className="lp-soon-border" aria-hidden="true">
+                  <rect x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="19" />
+                </svg>
+                <div className="lp-bento-copy-center">
+                  <span className="lp-soon-badge">Coming soon</span>
+                  <h3 className="lp-bento-title">Ask the match</h3>
+                  <p className="lp-bento-copy">
+                    Query partnerships, over breakdowns, and turning points in plain English.
+                  </p>
+                </div>
+                <div className="lp-bento-art bento-art-bottom" aria-hidden="true">
+                  <div className="bento-chat-preview">
+                    <div className="bcp-q">“Who hit the most 4s?”</div>
+                    <div className="bcp-a">Live breakdown ready soon</div>
+                  </div>
+                </div>
+              </article>
+
+              {/* 6. Fan chat — Coming soon */}
+              <article
+                className="lp-bento-card bento-lavender is-soon lp-stagger-child"
+                style={{ "--stagger-i": 5 } as CSSProperties}
+              >
+                <svg className="lp-soon-border" aria-hidden="true">
+                  <rect x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="19" />
+                </svg>
+                <div className="lp-bento-copy-center">
+                  <span className="lp-soon-badge">Coming soon</span>
+                  <h3 className="lp-bento-title">Fan chat</h3>
+                  <p className="lp-bento-copy">
+                    Match-synced reactions with supporters following the same over in real time.
+                  </p>
+                </div>
+                <div className="lp-bento-art bento-art-bottom" aria-hidden="true">
+                  <div className="bento-reactions-row">
+                    <span className="breact-pill">SIX! +6</span>
+                    <span className="breact-pill is-accent">Over 4 live</span>
+                    <span className="breact-pill">Wicket!</span>
+                  </div>
+                </div>
+              </article>
             </div>
           </section>
 
