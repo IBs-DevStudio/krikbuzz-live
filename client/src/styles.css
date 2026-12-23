@@ -2469,6 +2469,12 @@ input:focus-visible {
   max-width: 100%;
 }
 
+@media (max-width: 767px) {
+  .lp-hero-stat-strip {
+    display: none;
+  }
+}
+
 .lp-hero-stat {
   background: rgba(12, 8, 36, 0.88);
   padding: 7px 10px;
@@ -5022,16 +5028,11 @@ input:focus-visible {
   }
 
   .mc-wordmark {
-    font-size: 14px;
-  }
-
-  .mc-crumb-base,
-  .mc-crumb-sep {
     display: none;
   }
 
-  .mc-breadcrumb {
-    font-size: 11.5px;
+  .mc-nav-center {
+    display: none;
   }
 
   .mc-ghost-btn {
