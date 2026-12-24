@@ -3,7 +3,7 @@
 A real-time cricket match centre with AI: ball-by-ball feed, WebSocket fan-out,
 predictions and "Ask the match". Built for the India AI Open Round 2 challenge.
 
-- **Web app:** PASTE_STATIC_SITE_URL_HERE
+- **Web app:** https://krikbuzz-live-1-v6f6.onrender.com/
 - **API:** https://krikbuzz-live-f6dh.onrender.com (health: `/api/health`)
 - **Repo:** https://github.com/IBs-DevStudio/krikbuzz-live
 
