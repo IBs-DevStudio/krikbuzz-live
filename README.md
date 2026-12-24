@@ -1,70 +1,76 @@
 # Krikbuzz Live
 
-A real-time live cricket match centre with AI: ball-by-ball feed, WebSocket fan-out,
-predictions, fan chat and "Ask the match". Built for the India AI Open Round 2 challenge.
+A real-time cricket match centre with AI: ball-by-ball feed, WebSocket fan-out,
+predictions and "Ask the match". Built for the India AI Open Round 2 challenge.
 
-- **Live URL:** https://krikbuzz-live-f6dh.onrender.com (Day 1 evening)_
+- **Web app:** PASTE_STATIC_SITE_URL_HERE
+- **API:** https://krikbuzz-live-f6dh.onrender.com (health: `/api/health`)
 - **Repo:** https://github.com/IBs-DevStudio/krikbuzz-live
+
+The API runs on a free instance, so the first request after idle time can take about a minute.
 
 ## Architecture
 
 ```
-Client (mobile-first web)  ──HTTP──▶  Express API  ──▶  Postgres (Neon)
-                           ◀──WS───   WebSocket hub ◀──  Ball simulator ("demo" match)
-                                       └──▶ LLM (commentary, Q&A, moderation)
+React web client ──HTTP──▶ Express API ──▶ Postgres (Neon)
+                 ◀──WS──── WebSocket hub ◀── Ball simulator (match "demo")
+                                  Groq LLM ──▶ commentary, question classification
 ```
 
-Only the API, database and simulator exist so far. The hub, client and AI parts are on the plan below.
-
-## Stack
-
-Node.js, Express, TypeScript, Prisma 6, Postgres (Neon), JWT auth (HS256), `ws` for WebSockets.
+**Stack:** React, TypeScript, Vite, Node.js, Express, Prisma 6, Postgres, `ws`, JWT (HS256), Groq.
 
 ## Requirements coverage
 
 | Area | Status |
 |---|---|
-| M1 Auth and roles | Done: signup/login, `fan` and `admin` enforced on the server |
-| M2 Live feed | In progress: sequenced balls stored and served; scoreboard next |
-| M3 Realtime and reconnect replay | Planned (Day 2) |
-| M4 Predictions and leaderboard | Planned |
-| M5 Fan chat, rate limit, moderation | Planned |
-| M6 AI commentary and "Ask the match" | Planned |
-| M7 Product quality (UI, states, a11y) | Planned |
-| G1 Redis pub/sub, 2 instances | Stretch |
-| G2 AI innings summary | Stretch |
-| Bonus (PWA, push, voice) | Stretch |
+| M1 Auth and roles | Done: `fan` and `admin` enforced on the server |
+| M2 Live feed | Done: sequenced balls, scoreboard (legal balls only) |
+| M3 Realtime and replay | Done: tested with 50 clients |
+| M4 Predictions and leaderboard | Done |
+| M5 Fan chat and moderation | In progress |
+| M6 AI commentary and Ask | Done, with the limits below |
+| M7 Product quality | Mobile-first UI with loading, empty and error states |
 
-## API (implemented)
+## API
 
-| Method | Path | Auth | Notes |
-|---|---|---|---|
-| GET | `/api/health` | none | `{ "status": "ok" }` |
-| POST | `/api/auth/signup` | none | `{email, password, name}` → `{token, user}`; always creates a `fan` |
-| POST | `/api/auth/login` | none | `{email, password}` → `{token, user}` |
-| GET | `/api/matches` | none | list of matches |
-| GET | `/api/matches/:id/balls?since=<seq>` | none | `{ balls: [...] }`, every ball after `seq`, ascending |
-| POST | `/api/matches/:id/simulate` | admin | generates one ball; `403` for fans, `401` without a token |
+| Method | Path | Auth |
+|---|---|---|
+| GET | `/api/health` | none |
+| POST | `/api/auth/signup`, `/api/auth/login` | none |
+| GET | `/api/matches` | none |
+| GET | `/api/matches/:id/balls?since=<seq>` | none |
+| GET | `/api/matches/:id/state` | none |
+| GET | `/api/matches/:id/leaderboard` | none |
+| POST | `/api/matches/:id/predictions` | fan token |
+| POST | `/api/matches/:id/ask` | token, 5 per 30 s |
+| POST | `/api/matches/:id/simulate` | admin only |
+| WS | `/ws?matchId=<id>&since=<seq>` | none |
 
-Auth uses `Authorization: Bearer <token>`.
+## How a reconnecting fan gets missed balls
 
-## Design decisions
+Every ball has an increasing `seq` per match. The client reconnects with the last `seq` it
+received. The hub joins it to the live room first, buffers new balls while it loads the missed
+ones from the database, sends those in order, then flushes the buffer. Duplicates are skipped
+by `seq`.
 
-- **Sequenced balls.** Every delivery has an increasing integer `seq` per match, enforced by a
-  unique `(matchId, seq)` constraint. This is the basis for reconnect replay (`since=<seq>`).
-- **Legal balls only.** Wides and no-balls are stored with `legal: false` and don't advance the
-  over or ball count; each over is 6 legal balls.
-- **Always-live demo match.** The simulator drives match `demo` at one ball every 2.5 s
-  (fixed-rate timing, so database latency doesn't stretch the interval). Innings alternate and
-  loop forever via a `round` counter, while `seq` keeps increasing so replay never breaks.
-- **Restart-safe simulator.** Its state is rebuilt from the database on startup, so a restart
-  or redeploy continues the match instead of resetting it.
-- **No seq collisions.** All ball creation is serialized per process; the DB constraint is the
-  backstop.
-- **Roles on the server.** Signup never accepts a role. The admin is seeded from environment
-  variables, and `/simulate` is guarded by admin middleware.
-- **Passwords and tokens.** bcrypt-hashed passwords; HS256 JWTs pinned to one algorithm with
-  expiry.
+## How the AI is stopped from inventing stats
+
+- **Ask the match:** the model only picks the type of question. Code calculates every number
+  from stored balls, and unsupported questions are refused. It covers the current round.
+- **Commentary:** the model receives only the ball's facts. Lines that fail grounding checks
+  are dropped. The checks reduce invented detail but cannot catch every phrase.
+
+## Known limits
+
+- Every ball gets a template line immediately. AI lines are batched, written only while someone
+  is watching, and capped by the free daily quota (`AI_DAILY_LIMIT`).
+- One server instance. Rate limits and AI counters are in memory and reset on restart.
+
+## What breaks first at 100,000 fans
+
+The single Node process: it holds every WebSocket and sends every ball to each one. The next
+step is several WebSocket servers fed by Redis pub/sub, with only one running the simulator,
+plus caching for the read endpoints.
 
 ## Run locally
 
@@ -73,30 +79,22 @@ cd server
 npm install
 cp .env.example .env      # fill in the values
 npx prisma migrate dev
-npm run dev               # API on http://localhost:3001
+npm run dev               # http://localhost:3001
+
+cd ../client
+npm install
+# create .env with VITE_API_URL=http://localhost:3001
+npm run dev               # http://localhost:5173
 ```
 
-Environment variables (see `server/.env.example`): `DATABASE_URL` (Postgres, pooled),
-`JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, optional `PORT`.
+Server variables: `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
+`GROQ_API_KEY`, optional `AI_DAILY_LIMIT`, `GROQ_MODEL`, `PORT`.
 
-## Quick check
+## Tests
 
 ```bash
-curl http://localhost:3001/api/health
-curl "http://localhost:3001/api/matches/demo/balls?since=0"
+.\scripts\smoke.ps1                                   # live API checks (PowerShell)
+cd server && node scripts/test-ws.mjs <API_URL>       # 50 clients and reconnect
 ```
 
-## Walkthrough notes (filled in as features land)
-
-- **How a reconnecting fan gets missed balls:** _Day 2_
-- **How the AI is stopped from inventing stats:** _Day 4_
-- **What breaks first at 100,000 fans:** _Day 5_
-
-## Roadmap
-
-- [x] Day 1: API, auth and roles, ball simulator, balls endpoint
-- [ ] Day 2: WebSocket hub, reconnect replay, scoreboard, first UI
-- [ ] Day 3: Predictions, leaderboard, fan chat and rate limit
-- [ ] Day 4: AI commentary, "Ask the match", moderation
-- [ ] Day 5: Tests, UI states and accessibility, load test with 50 clients
-- [ ] Day 6: Final docs and submission
+Unit tests for scoring and the scoreboard are not written yet.
