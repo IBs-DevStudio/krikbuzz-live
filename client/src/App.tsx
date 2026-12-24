@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AskTab } from "./components/AskTab";
 import { AuthModal } from "./components/AuthModal";
+import { AskSparkleIcon } from "./components/CricketGraphics";
 import { FeedTab } from "./components/FeedTab";
 import { LandingPage } from "./components/LandingPage";
 import { MatchHeader } from "./components/MatchHeader";
@@ -117,7 +118,7 @@ export function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={route === "/match" ? "app-shell app-shell--match" : "app-shell"}>
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {live.announcement}
       </div>
@@ -146,6 +147,10 @@ export function App() {
             roundLabel={live.score ? `Round ${live.score.round}` : "Live"}
             status={live.status}
             user={auth?.user ?? null}
+            balls={live.balls}
+            score={live.score}
+            teamA={live.teamA}
+            teamB={live.teamB}
             askOpen={isDesktop ? sideTab === "ask" : activeTab === "ask"}
             onToggleAsk={() => {
               if (isDesktop) {
@@ -295,7 +300,7 @@ export function App() {
                           <path d="M16 3.5a3.5 3.5 0 0 1 0 6.8" />
                         </svg>
                       </span>
-                      <span className="side-switcher-label">Squad Info</span>
+                      <span className="side-switcher-label">Squads</span>
                     </button>
 
                     <button
@@ -326,9 +331,7 @@ export function App() {
                       onClick={() => setSideTab("ask")}
                     >
                       <span className="side-switcher-icon" aria-hidden="true">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                        </svg>
+                        <AskSparkleIcon size={16} />
                       </span>
                       <span className="side-switcher-label">Ask</span>
                     </button>
@@ -433,7 +436,7 @@ export function App() {
                             <path d="M16 3.5a3.5 3.5 0 0 1 0 6.8" />
                           </svg>
                         </span>
-                        <span className="side-switcher-label">Squad Info</span>
+                        <span className="side-switcher-label">Squads</span>
                       </button>
                     </div>
                     <div key={mobileScoreSubTab} className="side-panel-stage">

@@ -1,13 +1,84 @@
-export function BrandEmblem() {
+export function RedCricketBallSvg({ className = "" }: { className?: string }) {
   return (
-    <img
-      className="brand-emblem"
-      src="/cricket-logo.png"
-      alt=""
-      width={48}
-      height={48}
+    <svg
+      className={className}
+      width="26"
+      height="26"
+      viewBox="0 0 32 32"
+      fill="none"
       aria-hidden="true"
-    />
+    >
+      <defs>
+        <radialGradient id="kbBallGrad" cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#FF6B6B" />
+          <stop offset="55%" stopColor="#C62828" />
+          <stop offset="100%" stopColor="#7A1111" />
+        </radialGradient>
+      </defs>
+      <circle cx="16" cy="16" r="14" fill="url(#kbBallGrad)" />
+      <path
+        d="M6.8 8.2 C 12.6 13.2, 19.4 18.8, 25.2 23.8"
+        stroke="#FFFFFF"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeDasharray="2.5 2.5"
+      />
+      <path
+        d="M8.8 6.2 C 14.6 11.2, 21.4 16.8, 27.2 21.8"
+        stroke="#FFFFFF"
+        strokeOpacity="0.78"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+        strokeDasharray="2 2.5"
+      />
+      <ellipse
+        cx="11.5"
+        cy="9.5"
+        rx="3.8"
+        ry="1.9"
+        transform="rotate(-32 11.5 9.5)"
+        fill="#FFFFFF"
+        fillOpacity="0.24"
+      />
+    </svg>
+  );
+}
+
+export function AskSparkleIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12.5 4.2A8.3 8.3 0 0 0 4.8 15.8L3.5 20l4.3-1.2A8.3 8.3 0 0 0 19.8 11.5" />
+      <path
+        d="M18 2.5l1.1 2.7 2.7 1.1-2.7 1.1L18 10.1l-1.1-2.7-2.7-1.1 2.7-1.1L18 2.5z"
+        fill="currentColor"
+        stroke="none"
+      />
+    </svg>
+  );
+}
+
+export function BrandEmblem() {
+  return <RedCricketBallSvg className="brand-emblem" />;
+}
+
+export function CricketBallLoader({ label = "Checking the scorebook…" }: { label?: string }) {
+  return (
+    <div className="cricket-loader" role="status" aria-live="polite">
+      <span className="cricket-loader-track" aria-hidden="true">
+        <RedCricketBallSvg className="cricket-loader-ball" />
+      </span>
+      <span className="cricket-loader-text">{label}</span>
+    </div>
   );
 }
 

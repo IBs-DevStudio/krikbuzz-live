@@ -127,8 +127,11 @@ export function LandingPage({
   const [scorePulse, setScorePulse] = useState<{ key: number; kind: "run" | "wicket" } | null>(null);
   const [newBallSeq, setNewBallSeq] = useState<number | null>(null);
   const [tickerPaused, setTickerPaused] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [seenAlertSeq, setSeenAlertSeq] = useState(0);
 
   const shellRef = useRef<HTMLDivElement | null>(null);
+  const alertsWrapRef = useRef<HTMLDivElement | null>(null);
   const burgerRef = useRef<HTMLButtonElement | null>(null);
   const firstMenuItemRef = useRef<HTMLButtonElement | null>(null);
   const prevScoreRef = useRef<{ runs: number; wickets: number; round: number; innings: number } | null>(null);
@@ -311,6 +314,27 @@ export function LandingPage({
     };
   }, [balls, score]);
 
+  const latestAlertSeq = highlights.reduce((m, b) => Math.max(m, b.seq), 0);
+  const hasUnreadAlerts = latestAlertSeq > seenAlertSeq && highlights.length > 0;
+
+  useEffect(() => {
+    if (!alertsOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (alertsWrapRef.current && !alertsWrapRef.current.contains(e.target as Node)) {
+        setAlertsOpen(false);
+      }
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setAlertsOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [alertsOpen]);
+
   const statusLabel =
     status === "live" ? "Live" : status === "connecting" ? "Connecting" : "Reconnecting";
 
@@ -403,6 +427,67 @@ export function LandingPage({
               )}
             </button>
 
+            <div className="pmc-alerts-wrap" ref={alertsWrapRef}>
+              <button
+                type="button"
+                className="mc-bell-btn"
+                aria-label={hasUnreadAlerts ? "Match alerts (new)" : "Match alerts"}
+                aria-expanded={alertsOpen}
+                onClick={() => {
+                  setAlertsOpen((o) => !o);
+                  if (latestAlertSeq > seenAlertSeq) setSeenAlertSeq(latestAlertSeq);
+                }}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+                {hasUnreadAlerts && <span className="mc-bell-dot" aria-hidden="true" />}
+              </button>
+
+              {alertsOpen && (
+                <div className="pmc-alerts-popover" role="region" aria-label="Match alerts">
+                  <div className="pmc-alerts-head">Match Alerts</div>
+                  {highlights.length === 0 ? (
+                    <p className="pmc-alerts-empty">
+                      Milestones, boundaries, and wickets will appear here.
+                    </p>
+                  ) : (
+                    <ul className="pmc-alerts-list">
+                      {highlights.map((b) => {
+                        const kind = b.wicket ? "wicket" : b.runs === 6 ? "six" : "four";
+                        const title = b.wicket
+                          ? "Wicket!"
+                          : b.runs === 6
+                            ? "Maximum SIX!"
+                            : "Boundary FOUR!";
+                        return (
+                          <li key={b.seq} className={`pmc-alert-item pmc-alert-item--${kind}`}>
+                            <span className="pmc-alert-dot" aria-hidden="true" />
+                            <div className="pmc-alert-copy">
+                              <strong>{title}</strong>
+                              <span>{getBallCommentary(b)}</span>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <span className={`mc-live-pill status-${status}`} role="status" aria-live="polite">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="2" fill="currentColor" />
+                <path d="M16.24 7.76a6 6 0 0 1 0 8.49" />
+                <path d="M7.76 16.24a6 6 0 0 1 0-8.49" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                <path d="M4.93 19.07a10 10 0 0 1 0-14.14" />
+              </svg>
+              <span>{status === "live" ? "LIVE" : statusLabel.toUpperCase()}</span>
+            </span>
+
             <button
               ref={burgerRef}
               type="button"
@@ -472,6 +557,27 @@ export function LandingPage({
           >
             Open Match Centre →
           </a>
+          <button
+            type="button"
+            className="lp-mobile-link lp-mobile-auth"
+            style={{ "--m-i": 4 } as CSSProperties}
+            tabIndex={menuOpen ? 0 : -1}
+            onClick={() => {
+              setMenuOpen(false);
+              onOpenLogin();
+            }}
+          >
+            {user ? (
+              <>
+                <span className="lp-auth-avatar" aria-hidden="true">
+                  {getInitials(user.name)}
+                </span>
+                <span>{user.name}</span>
+              </>
+            ) : (
+              <span>Log in / Sign up</span>
+            )}
+          </button>
         </nav>
       </header>
 
@@ -628,7 +734,24 @@ export function LandingPage({
                     : "Live · Cricket Match Centre"}
                 </span>
                 <h1 className="lp-hero-title">
-                  Every ball.<br />Live as it lands.
+                  <span className="lp-hero-title-top">Every ball.</span>
+                  <span className="lp-hero-title-accent">
+                    Live as it{" "}
+                    <span className="lp-hero-title-lands">
+                      lands.
+                      <svg className="lp-hero-title-arc" viewBox="0 0 180 14" fill="none" aria-hidden="true">
+                        <defs>
+                          <linearGradient id="lpArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stopColor="#4EF2E8" stopOpacity="0" />
+                            <stop offset="35%" stopColor="#9CEBFF" />
+                            <stop offset="65%" stopColor="#B8C4FF" />
+                            <stop offset="100%" stopColor="#9E6BFF" stopOpacity="0" />
+                          </linearGradient>
+                        </defs>
+                        <path d="M4 11 Q90 2 176 11" stroke="url(#lpArcGrad)" strokeWidth="2.6" strokeLinecap="round" />
+                      </svg>
+                    </span>
+                  </span>
                 </h1>
                 <p className="lp-hero-copy">
                   Real-time ball-by-ball updates, instant reconnect catch-up, and over-by-over predictions in one fast match centre.
