@@ -387,15 +387,6 @@ export function LandingPage({
           </a>
 
           <nav className="lp-nav-center" aria-label="Page sections">
-            <button type="button" className="lp-nav-item" onClick={() => scrollToSection("snapshot")}>
-              Live Score
-            </button>
-            <button type="button" className="lp-nav-item" onClick={() => scrollToSection("features")}>
-              Features
-            </button>
-            <button type="button" className="lp-nav-item" onClick={() => scrollToSection("highlights")}>
-              Highlights
-            </button>
             <a
               href="/match"
               className="lp-nav-item"
@@ -404,8 +395,14 @@ export function LandingPage({
                 onWatchLive();
               }}
             >
-              Match Centre
+              Live Feed
             </a>
+            <button type="button" className="lp-nav-item" onClick={() => scrollToSection("features")}>
+              Features
+            </button>
+            <button type="button" className="lp-nav-item" onClick={() => scrollToSection("highlights")}>
+              Highlights
+            </button>
           </nav>
 
           <div className="lp-nav-actions">
@@ -519,10 +516,13 @@ export function LandingPage({
           <button
             ref={firstMenuItemRef}
             type="button"
-            className="lp-mobile-link"
+            className="lp-mobile-link lp-mobile-link-accent"
             style={{ "--m-i": 0 } as CSSProperties}
             tabIndex={menuOpen ? 0 : -1}
-            onClick={() => scrollToSection("snapshot")}
+            onClick={() => {
+              setMenuOpen(false);
+              onWatchLive();
+            }}
           >
             Live Score
           </button>
@@ -544,23 +544,10 @@ export function LandingPage({
           >
             Highlights
           </button>
-          <a
-            href="/match"
-            className="lp-mobile-link lp-mobile-link-accent"
-            style={{ "--m-i": 3 } as CSSProperties}
-            tabIndex={menuOpen ? 0 : -1}
-            onClick={(e) => {
-              e.preventDefault();
-              setMenuOpen(false);
-              onWatchLive();
-            }}
-          >
-            Open Match Centre →
-          </a>
           <button
             type="button"
             className="lp-mobile-link lp-mobile-auth"
-            style={{ "--m-i": 4 } as CSSProperties}
+            style={{ "--m-i": 3 } as CSSProperties}
             tabIndex={menuOpen ? 0 : -1}
             onClick={() => {
               setMenuOpen(false);
@@ -754,15 +741,17 @@ export function LandingPage({
                   </span>
                 </h1>
                 <p className="lp-hero-copy">
-                  Real-time ball-by-ball updates, instant reconnect catch-up, and over-by-over predictions in one fast match centre.
+                  Get the <strong className="lp-copy-hl lp-copy-hl--purple">complete live feed</strong>,{" "}
+                  <strong className="lp-copy-hl lp-copy-hl--teal">AI match chat</strong>, and{" "}
+                  <strong className="lp-copy-hl lp-copy-hl--purple">over predictions</strong> in one
+                  fast platform — tap <span className="lp-copy-cta">Watch Live Score</span> to jump in.
                 </p>
               </div>
 
               {score && (
                 <div
-                  className={`lp-hero-scoreboard lp-hero-enter-score ${
-                    scorePulse ? `lp-score-flash-${scorePulse.kind}` : ""
-                  }`}
+                  className={`lp-hero-scoreboard lp-hero-enter-score ${scorePulse ? `lp-score-flash-${scorePulse.kind}` : ""
+                    }`}
                   aria-label="Current scoreboard"
                 >
                   <div className={`lp-hs-row ${isBattingA ? "is-active" : ""}`}>
@@ -771,9 +760,8 @@ export function LandingPage({
                       <>
                         <span className="lp-hs-hatch" aria-hidden="true" />
                         <span
-                          className={`lp-hs-meta ${
-                            isBattingA && scorePulse ? `lp-score-tick-${scorePulse.kind}` : ""
-                          }`}
+                          className={`lp-hs-meta ${isBattingA && scorePulse ? `lp-score-tick-${scorePulse.kind}` : ""
+                            }`}
                         >
                           {isBattingA && <span className="lp-hs-caret" aria-hidden="true">▸</span>}
                           {teamAScoreLabel}
@@ -787,9 +775,8 @@ export function LandingPage({
                       <>
                         <span className="lp-hs-hatch" aria-hidden="true" />
                         <span
-                          className={`lp-hs-meta ${
-                            isBattingB && scorePulse ? `lp-score-tick-${scorePulse.kind}` : ""
-                          }`}
+                          className={`lp-hs-meta ${isBattingB && scorePulse ? `lp-score-tick-${scorePulse.kind}` : ""
+                            }`}
                         >
                           {isBattingB && <span className="lp-hs-caret" aria-hidden="true">▸</span>}
                           {teamBScoreLabel}
@@ -895,9 +882,8 @@ export function LandingPage({
                 id="lp-panel-score"
                 role="tabpanel"
                 aria-labelledby="lp-tab-score"
-                className={`card lp-live-card ${
-                  scorePulse ? `lp-live-card-flash-${scorePulse.kind}` : ""
-                }`}
+                className={`card lp-live-card ${scorePulse ? `lp-live-card-flash-${scorePulse.kind}` : ""
+                  }`}
               >
                 <div className="lp-live-top">
                   <span className="over-pill">
@@ -925,9 +911,8 @@ export function LandingPage({
 
                   <div className="lp-score-mid">
                     <div
-                      className={`lp-score-big ${
-                        scorePulse ? `lp-score-tick-${scorePulse.kind}` : ""
-                      }`}
+                      className={`lp-score-big ${scorePulse ? `lp-score-tick-${scorePulse.kind}` : ""
+                        }`}
                     >
                       {score ? `${score.runs}/${score.wickets}` : "—/—"}
                     </div>

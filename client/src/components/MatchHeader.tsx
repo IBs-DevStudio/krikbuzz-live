@@ -200,10 +200,19 @@ export function MatchHeader({
     } else {
       onTabChange(target);
     }
-    const el = document.querySelector(".main-content");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    window.requestAnimationFrame(() => {
+      const navH =
+        (document.querySelector(".mc-navbar")?.getBoundingClientRect().height ?? 0) +
+        (document.querySelector(".compact-sticky-bar")?.getBoundingClientRect().height ?? 0);
+      const targetEl =
+        target === "feed"
+          ? document.querySelector("#panel-feed") ?? document.querySelector(".main-content")
+          : document.querySelector(".main-content");
+      if (targetEl) {
+        const top = Math.max(0, targetEl.getBoundingClientRect().top + window.scrollY - navH - 10);
+        window.scrollTo({ top, behavior: "smooth" });
+      }
+    });
   };
 
   return (
@@ -421,12 +430,14 @@ export function MatchHeader({
         <nav className="mobile-bottom-bar" aria-label="Quick navigation">
           <button
             type="button"
-            className={`mb-btn ${activeTab === "ask" ? "is-active" : ""}`}
-            onClick={() => handleBottomNav("ask")}
-            aria-current={activeTab === "ask" ? "page" : undefined}
+            className={`mb-btn ${activeTab === "feed" ? "is-active" : ""}`}
+            onClick={() => handleBottomNav("feed")}
+            aria-current={activeTab === "feed" ? "page" : undefined}
           >
-            <AskSparkleIcon size={18} />
-            <span>Ask AI</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            <span>Feed</span>
           </button>
           <button
             type="button"
@@ -444,17 +455,6 @@ export function MatchHeader({
           </button>
           <button
             type="button"
-            className={`mb-btn ${activeTab === "feed" ? "is-active" : ""}`}
-            onClick={() => handleBottomNav("feed")}
-            aria-current={activeTab === "feed" ? "page" : undefined}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-            <span>Feed</span>
-          </button>
-          <button
-            type="button"
             className={`mb-btn ${activeTab === "predict" ? "is-active" : ""}`}
             onClick={() => handleBottomNav("predict")}
             aria-current={activeTab === "predict" ? "page" : undefined}
@@ -468,6 +468,15 @@ export function MatchHeader({
               />
             </svg>
             <span>Predict</span>
+          </button>
+          <button
+            type="button"
+            className={`mb-btn ${activeTab === "ask" ? "is-active" : ""}`}
+            onClick={() => handleBottomNav("ask")}
+            aria-current={activeTab === "ask" ? "page" : undefined}
+          >
+            <AskSparkleIcon size={18} />
+            <span>Ask AI</span>
           </button>
         </nav>
       )}
