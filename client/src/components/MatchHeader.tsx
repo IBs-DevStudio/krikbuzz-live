@@ -454,16 +454,14 @@ export function MatchHeader({
         <nav className="mobile-bottom-bar" aria-label="Quick navigation">
           <button
             type="button"
-            className={`mb-btn ${activeTab === "scorecard" && mobileScoreSubTab !== "squads" ? "is-active" : ""}`}
-            onClick={() => handleBottomNav("stats")}
-            aria-current={activeTab === "scorecard" && mobileScoreSubTab !== "squads" ? "page" : undefined}
+            className={`mb-btn ${activeTab === "ask" ? "is-active" : ""}`}
+            onClick={() => handleBottomNav("ask")}
+            aria-current={activeTab === "ask" ? "page" : undefined}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M18 20V10" />
-              <path d="M12 20V4" />
-              <path d="M6 20v-6" />
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
             </svg>
-            <span>Stats</span>
+            <span>Ask AI</span>
           </button>
           <button
             type="button"
@@ -505,17 +503,6 @@ export function MatchHeader({
               />
             </svg>
             <span>Predict</span>
-          </button>
-          <button
-            type="button"
-            className={`mb-btn ${activeTab === "ask" ? "is-active" : ""}`}
-            onClick={() => handleBottomNav("ask")}
-            aria-current={activeTab === "ask" ? "page" : undefined}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg>
-            <span>Ask</span>
           </button>
         </nav>
       )}
