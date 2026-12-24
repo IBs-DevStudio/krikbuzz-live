@@ -30,29 +30,35 @@ export function AuthModal({
   const firstInputRef = useRef<HTMLInputElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
+  // The parent passes a new onClose on every live ball, so keep it in a ref
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const signedIn = Boolean(user);
+
   useEffect(() => {
     if (!open) return;
     setMode(initialMode);
     setError(null);
   }, [open, initialMode]);
 
+  // Runs only when the dialog opens, the tab changes or sign-in state changes
   useEffect(() => {
     if (!open) return;
     setError(null);
     const timer = window.setTimeout(() => {
-      if (user) closeBtnRef.current?.focus();
+      if (signedIn) closeBtnRef.current?.focus();
       else firstInputRef.current?.focus();
     }, 20);
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, mode, user, onClose]);
+  }, [open, mode, signedIn]);
 
   if (!open) return null;
 
@@ -88,7 +94,9 @@ export function AuthModal({
       onAuthenticated(auth);
       onClose();
     } catch (err) {
-      if (err instanceof ApiError) setError(err.message);
+      if (err instanceof ApiError && err.status === 409)
+        setError("An account with this email already exists. Please log in.");
+      else if (err instanceof ApiError) setError(err.message);
       else setError("Authentication failed. Please try again.");
     } finally {
       setSubmitting(false);
