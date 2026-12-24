@@ -30,7 +30,18 @@ function byKeywords(q: string): Intent {
 
 let day = "", used = 0;
 
+const EXACT: Record<string, Intent> = {
+  "what is the current score": "score",
+  "who is the top scorer": "top_scorer",
+  "who has the most wickets": "top_bowler",
+  "who hit the most sixes": "most_sixes",
+  "what was the last wicket": "last_wicket",
+  "how many extras so far": "extras",
+};
+
 async function classify(question: string): Promise<Intent> {
+  const exact = EXACT[question.toLowerCase().replace(/[?.!]/g, "").trim()];
+  if (exact) return exact;
   const key = process.env.GROQ_API_KEY;
   const today = new Date().toISOString().slice(0, 10);
   if (today !== day) { day = today; used = 0; }

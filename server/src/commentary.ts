@@ -27,6 +27,8 @@ const MODEL = process.env.GROQ_MODEL ?? "openai/gpt-oss-20b";
 const SYSTEM = `You write cricket commentary. For each ball write ONE short sentence under 16 words.
 State only the bowler, batter and result given. Never mention shot type, direction, field, fielders,
 crowd, pitch, delivery style or emotions. A wide or no-ball extra goes to the team, not the batter.
+The batter hits and scores the runs; the bowler only bowls. Never write that a bowler hits or scores.
+Never use the words bowled, long, point or free.
 Reply as JSON: {"lines":[{"seq":1,"text":"..."}]}`;
 
 const INVENTED = /\b(leg|off side|cover|mid|square|point|fine|long|straight|fielders?|crowd|drives?|pulls?|cuts?|sweeps?|lofts?|edge[sd]?|bowled|caught|lbw|stumped|run out|yorker|bouncer|full toss|free)\b/i;
@@ -34,10 +36,11 @@ const INVENTED = /\b(leg|off side|cover|mid|square|point|fine|long|straight|fiel
 // Reject invented details, and any number that is not in that ball's data
 function grounded(text: string, b: Ball) {
   const allowed = [b.runs, b.extraRuns, b.runs + b.extraRuns].map(String);
-  return text.length <= 160 && !INVENTED.test(text) &&
+  const bowler = b.bowler.replace(/\./g, "\\.");
+  const reversed = new RegExp(`${bowler}\\s+(hits|scores|smashes)`, "i");
+  return text.length <= 160 && !INVENTED.test(text) && !reversed.test(text) &&
     (text.match(/\d+/g) ?? []).every((n) => allowed.includes(n));
 }
-
 export function startCommentary(bus: EventEmitter, hasViewers: (matchId: string) => boolean) {
   const key = process.env.GROQ_API_KEY;
   if (!key) return console.warn("GROQ_API_KEY not set: template commentary only");
