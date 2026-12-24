@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { AskTab } from "./components/AskTab";
 import { AuthModal } from "./components/AuthModal";
 import { FeedTab } from "./components/FeedTab";
 import { LandingPage } from "./components/LandingPage";
@@ -20,7 +21,7 @@ function readRoute(): { path: "/" | "/match"; tab?: TabId } {
   if (pathname === "/match") {
     const t = new URLSearchParams(window.location.search).get("tab");
     const tab: TabId | undefined =
-      t === "feed" || t === "scorecard" || t === "predict" ? t : undefined;
+      t === "feed" || t === "scorecard" || t === "predict" || t === "ask" ? t : undefined;
     return { path: "/match", tab };
   }
   return { path: "/" };
@@ -46,15 +47,14 @@ export function App() {
   const initial = readRoute();
   const [route, setRoute] = useState<"/" | "/match">(initial.path);
   const [activeTab, setActiveTab] = useState<TabId>(initial.tab ?? "feed");
-  const [sideTab, setSideTab] = useState<"stats" | "squads" | "predict">(
-    initial.tab === "predict" ? "predict" : "stats",
+  const [sideTab, setSideTab] = useState<"stats" | "squads" | "predict" | "ask">(
+    initial.tab === "predict" ? "predict" : initial.tab === "ask" ? "ask" : "stats",
   );
   const [mobileScoreSubTab, setMobileScoreSubTab] = useState<"stats" | "squads">("stats");
   const [auth, setAuth] = useState<AuthResponse | null>(() => loadAuth());
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [pendingPredictNav, setPendingPredictNav] = useState(false);
-  const [askOpen, setAskOpen] = useState(false);
   const isDesktop = useIsDesktop();
 
   // Single shared live data & WebSocket hook reused across "/" and "/match"
@@ -68,7 +68,7 @@ export function App() {
     setRoute(nextPath);
     if (tab) {
       setActiveTab(tab);
-      if (tab === "predict") setSideTab("predict");
+      if (tab === "predict" || tab === "ask") setSideTab(tab);
     }
     window.scrollTo({ top: 0 });
   }, []);
@@ -79,7 +79,7 @@ export function App() {
       setRoute(next.path);
       if (next.tab) {
         setActiveTab(next.tab);
-        if (next.tab === "predict") setSideTab("predict");
+        if (next.tab === "predict" || next.tab === "ask") setSideTab(next.tab);
       }
     };
     window.addEventListener("popstate", onPopState);
@@ -146,8 +146,16 @@ export function App() {
             roundLabel={live.score ? `Round ${live.score.round}` : "Live"}
             status={live.status}
             user={auth?.user ?? null}
-            askOpen={askOpen}
-            onToggleAsk={() => setAskOpen((prev) => !prev)}
+            askOpen={isDesktop ? sideTab === "ask" : activeTab === "ask"}
+            onToggleAsk={() => {
+              if (isDesktop) {
+                setSideTab("ask");
+                document.querySelector(".desktop-col-side")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              } else {
+                setActiveTab("ask");
+                document.querySelector(".main-content")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+            }}
             onOpenLogin={handleOpenLogin}
             onLogout={handleLogout}
             onGoHome={() => navigate("/")}
@@ -241,12 +249,18 @@ export function App() {
                   />
                 </div>
 
-                <aside className="desktop-col-side" aria-label="Stats, Squads, and Predictions">
+                <aside className="desktop-col-side" aria-label="Stats, Squads, Predictions, and Ask">
                   <div
                     className="side-switcher"
                     role="tablist"
                     aria-label="Match insights"
-                    style={{ "--side-idx": sideTab === "stats" ? 0 : sideTab === "squads" ? 1 : 2 } as React.CSSProperties}
+                    style={
+                      {
+                        "--side-count": 4,
+                        "--side-idx":
+                          sideTab === "stats" ? 0 : sideTab === "squads" ? 1 : sideTab === "predict" ? 2 : 3,
+                      } as React.CSSProperties
+                    }
                   >
                     <span className="side-switcher-thumb" aria-hidden="true" />
                     <button
@@ -303,6 +317,21 @@ export function App() {
                       </span>
                       <span className="side-switcher-label">Predict</span>
                     </button>
+
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={sideTab === "ask"}
+                      className={`side-switcher-btn ${sideTab === "ask" ? "is-active" : ""}`}
+                      onClick={() => setSideTab("ask")}
+                    >
+                      <span className="side-switcher-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                        </svg>
+                      </span>
+                      <span className="side-switcher-label">Ask</span>
+                    </button>
                   </div>
 
                   <div key={sideTab} className="side-panel-stage" role="tabpanel">
@@ -331,6 +360,16 @@ export function App() {
                         token={auth?.token ?? null}
                         user={auth?.user ?? null}
                         completedOverCount={live.completedOverCount}
+                        onRequireAuth={handleOpenLogin}
+                        onAuthExpired={handleLogout}
+                        asPanel={false}
+                      />
+                    )}
+                    {sideTab === "ask" && (
+                      <AskTab
+                        matchId={MATCH_ID}
+                        token={auth?.token ?? null}
+                        user={auth?.user ?? null}
                         onRequireAuth={handleOpenLogin}
                         onAuthExpired={handleLogout}
                         asPanel={false}
@@ -425,6 +464,16 @@ export function App() {
                     token={auth?.token ?? null}
                     user={auth?.user ?? null}
                     completedOverCount={live.completedOverCount}
+                    onRequireAuth={handleOpenLogin}
+                    onAuthExpired={handleLogout}
+                    asPanel
+                  />
+                )}
+                {activeTab === "ask" && (
+                  <AskTab
+                    matchId={MATCH_ID}
+                    token={auth?.token ?? null}
+                    user={auth?.user ?? null}
                     onRequireAuth={handleOpenLogin}
                     onAuthExpired={handleLogout}
                     asPanel

@@ -1,6 +1,7 @@
 import { EventEmitter } from "events";
 import { Ball } from "@prisma/client";
 import { prisma } from "./db";
+import { templateLine } from "./commentary";
 
 // The WebSocket hub subscribes to this
 export const bus = new EventEmitter();
@@ -77,12 +78,17 @@ async function doBall(matchId: string): Promise<Ball> {
     : pick<number>([[0, 30], [1, 35], [2, 10], [3, 2], [4, 15], [6, 8]]);
   const over = Math.floor(s.legal / 6);
   const ballNo = (s.legal % 6) + 1;
+  const extraRuns = extra ? 1 : 0;
+  const batter = BATTERS[s.striker]; // who faced this ball
+  const bowler = BOWLERS[over % BOWLERS.length];
+  const commentary = templateLine({ batter, bowler, runs, extra, extraRuns, wicket });
   const created = await prisma.ball.create({
     data: {
       matchId, seq: s.seq + 1, round: s.round, innings: s.innings, over,
-      ball: ballNo, legal, runs, extra, extraRuns: extra ? 1 : 0, wicket,
-      batter: BATTERS[s.striker], // who faced this ball
-      bowler: BOWLERS[over % BOWLERS.length],
+      ball: ballNo, legal, runs, extra, extraRuns, wicket,
+      batter,
+      bowler,
+      commentary,
     },
   });
 

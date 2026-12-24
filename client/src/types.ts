@@ -59,7 +59,7 @@ export type LeaderboardEntry = {
 
 export type ConnectionStatus = "connecting" | "live" | "reconnecting";
 
-export type TabId = "feed" | "scorecard" | "predict";
+export type TabId = "feed" | "scorecard" | "predict" | "ask";
 
 export type FlashEvent = {
   id: number;

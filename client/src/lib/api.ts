@@ -109,3 +109,15 @@ export function submitPrediction(
     body: JSON.stringify(payload),
   });
 }
+
+export function askMatch(
+  matchId: string,
+  token: string,
+  question: string,
+): Promise<{ answer: string }> {
+  return request<{ answer: string }>(`/api/matches/${encodeURIComponent(matchId)}/ask`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ question }),
+  });
+}

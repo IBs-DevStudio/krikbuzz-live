@@ -221,6 +221,14 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
       }
     };
 
+    const handleCommentary = (seq: number, commentary: string) => {
+      const existing = ballMapRef.current.get(seq);
+      if (!existing) return;
+      ballMapRef.current.set(seq, { ...existing, commentary });
+      const sorted = [...ballMapRef.current.values()].sort((a, b) => a.seq - b.seq);
+      setBalls(sorted);
+    };
+
     const connectWs = (sinceSeq: number) => {
       if (cancelled) return;
       setStatus(hasConnectedOnceRef.current ? "reconnecting" : "connecting");
@@ -245,9 +253,18 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
       ws.onmessage = (event) => {
         if (cancelled) return;
         try {
-          const parsed = JSON.parse(String(event.data)) as BallEvent;
+          const parsed = JSON.parse(String(event.data)) as
+            | BallEvent
+            | { type: "commentary"; seq: number; commentary: string };
           if (parsed && parsed.type === "ball") {
             handleBall(parsed);
+          } else if (
+            parsed &&
+            parsed.type === "commentary" &&
+            typeof parsed.seq === "number" &&
+            typeof parsed.commentary === "string"
+          ) {
+            handleCommentary(parsed.seq, parsed.commentary);
           }
         } catch {
           // ignore malformed messages

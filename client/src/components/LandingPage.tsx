@@ -1090,16 +1090,12 @@ export function LandingPage({
                 </div>
               </article>
 
-              {/* 4. AI commentary — Coming soon (Soft rose-lavender, text top + 3 preview cards bottom) */}
+              {/* 4. AI commentary (Soft rose-lavender, text top + 3 preview cards bottom) */}
               <article
-                className="lp-bento-card bento-rose is-soon lp-stagger-child"
+                className="lp-bento-card bento-rose lp-stagger-child"
                 style={{ "--stagger-i": 3 } as CSSProperties}
               >
-                <svg className="lp-soon-border" aria-hidden="true">
-                  <rect x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="19" />
-                </svg>
                 <div className="lp-bento-copy-center">
-                  <span className="lp-soon-badge">Coming soon</span>
                   <h3 className="lp-bento-title">AI commentary</h3>
                   <p className="lp-bento-copy">
                     Rich context-aware delivery summaries and momentum reads generated live.
@@ -1128,16 +1124,12 @@ export function LandingPage({
                 </div>
               </article>
 
-              {/* 5. Ask the match — Coming soon */}
+              {/* 5. Ask the match */}
               <article
-                className="lp-bento-card bento-teal is-soon lp-stagger-child"
+                className="lp-bento-card bento-teal lp-stagger-child"
                 style={{ "--stagger-i": 4 } as CSSProperties}
               >
-                <svg className="lp-soon-border" aria-hidden="true">
-                  <rect x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="19" />
-                </svg>
                 <div className="lp-bento-copy-center">
-                  <span className="lp-soon-badge">Coming soon</span>
                   <h3 className="lp-bento-title">Ask the match</h3>
                   <p className="lp-bento-copy">
                     Query partnerships, over breakdowns, and turning points in plain English.
@@ -1146,7 +1138,7 @@ export function LandingPage({
                 <div className="lp-bento-art bento-art-bottom" aria-hidden="true">
                   <div className="bento-chat-preview">
                     <div className="bcp-q">“Who hit the most 4s?”</div>
-                    <div className="bcp-a">Live breakdown ready soon</div>
+                    <div className="bcp-a">Live from the current round</div>
                   </div>
                 </div>
               </article>

@@ -14,6 +14,10 @@ type Client = {
 const rooms = new Map<string, Set<Client>>();
 const encode = (b: Ball) => JSON.stringify({ type: "ball", ...b });
 
+export function hasViewers(matchId: string): boolean {
+  return (rooms.get(matchId)?.size ?? 0) > 0;
+}
+
 function send(c: Client, seq: number, msg: string) {
   if (seq <= c.lastSeq || c.ws.readyState !== WebSocket.OPEN) return; // no duplicates
   if (c.ws.bufferedAmount > 1_000_000) return c.ws.terminate(); // too slow: reconnect and replay
@@ -33,6 +37,20 @@ export function attachHub(server: Server) {
       else send(c, ball.seq, msg);
     }
   });
+
+  bus.on(
+    "commentary",
+    ({ matchId, seq, commentary }: { matchId: string; seq: number; commentary: string }) => {
+      const room = rooms.get(matchId);
+      if (!room) return;
+      const msg = JSON.stringify({ type: "commentary", seq, commentary });
+      for (const c of room) {
+        if (c.ws.readyState === WebSocket.OPEN && c.ws.bufferedAmount <= 1_000_000) {
+          c.ws.send(msg);
+        }
+      }
+    },
+  );
 
   wss.on("connection", async (ws, req) => {
     ws.on("error", () => ws.terminate());
