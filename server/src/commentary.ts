@@ -24,14 +24,18 @@ const GAP_MS = 7000; // stays under 10 requests a minute
 const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT ?? 90);
 const MODEL = process.env.GROQ_MODEL ?? "openai/gpt-oss-20b";
 
-const SYSTEM = `You write cricket commentary. For each ball write ONE lively sentence under 20 words.
-Use only the facts given. Do not invent shot direction, field positions, scores, totals or history.
+const SYSTEM = `You write cricket commentary. For each ball write ONE short sentence under 16 words.
+State only the bowler, batter and result given. Never mention shot type, direction, field, fielders,
+crowd, pitch, delivery style or emotions. A wide or no-ball extra goes to the team, not the batter.
 Reply as JSON: {"lines":[{"seq":1,"text":"..."}]}`;
 
-// Reject any line with a number that is not in that ball's data
+const INVENTED = /\b(leg|off side|cover|mid|square|point|fine|long|straight|fielders?|crowd|drives?|pulls?|cuts?|sweeps?|lofts?|edge[sd]?|bowled|caught|lbw|stumped|run out|yorker|bouncer|full toss|free)\b/i;
+
+// Reject invented details, and any number that is not in that ball's data
 function grounded(text: string, b: Ball) {
   const allowed = [b.runs, b.extraRuns, b.runs + b.extraRuns].map(String);
-  return text.length <= 160 && (text.match(/\d+/g) ?? []).every((n) => allowed.includes(n));
+  return text.length <= 160 && !INVENTED.test(text) &&
+    (text.match(/\d+/g) ?? []).every((n) => allowed.includes(n));
 }
 
 export function startCommentary(bus: EventEmitter, hasViewers: (matchId: string) => boolean) {
