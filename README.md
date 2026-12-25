@@ -68,8 +68,12 @@ React web client ──HTTP──▶ Express API ──▶ Postgres (Neon)
                                   Groq LLM ──▶ commentary, question classification
 ```
 
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, data flow and trade-offs.
+
 **Stack:** React, TypeScript, Vite, Node.js, Express, Prisma 6, Postgres, `ws`, JWT (HS256),
 Groq, Service worker (PWA), Web Speech API.
+
+
 
 ## Setup
 
