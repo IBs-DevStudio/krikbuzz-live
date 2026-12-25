@@ -34,10 +34,10 @@ You can also sign up as a new fan. Admin credentials are not published.
 | M1 Auth and roles | Done: `fan` and `admin` enforced on the server |
 | M2 Live feed | Done: sequenced balls, scoreboard counts legal balls only |
 | M3 Realtime and replay | Done: tested with 50 clients |
-| M4 Predictions and leaderboard | Done |
+| M4 Predictions and leaderboard | Done: over-by-over picks, exact/adjacent scoring, result banner after each over |
 | M5 Fan chat, rate limit, moderation | In progress |
 | M6 AI commentary and "Ask the match" | Done, with the limits below |
-| M7 Product quality | Mobile-first UI with loading, empty and error states |
+| M7 Product quality | Mobile-first UI with loading, empty and error states, glass-style tab bar |
 | PWA (bonus) | Done: installable, offline scorecard from cache, offline banner |
 | Voice in AI chat (bonus) | Done: speak a question, edit the text, then submit |
 | G1 Redis scaling, G2 innings summary, other bonuses | Not built |
@@ -58,7 +58,7 @@ You can also sign up as a new fan. Admin credentials are not published.
 | 22 Dec | API setup, auth, ball simulator, balls endpoint, deploy |
 | 23 Dec | WebSocket replay, 50-client test, scoreboard, predictions, leaderboard, web client |
 | 24 Dec | UI upgrades, match stats and squads, AI commentary, "Ask the match", fixes |
-| 25 Dec | PWA offline scorecard cache, voice input in AI chat, README update |
+| 25 Dec | PWA offline scorecard cache, voice input in AI chat, glass tab bar, redesigned prediction card with result feedback, README update |
 
 ## Architecture
 
@@ -77,14 +77,14 @@ Groq, Service worker (PWA), Web Speech API.
 git clone https://github.com/IBs-DevStudio/krikbuzz-live
 cd krikbuzz-live/server
 npm install
-cp .env.example .env      
+cp .env.example .env      # fill in the values
 npx prisma migrate dev
-npm run dev              
+npm run dev               # http://localhost:3001
 
 cd ../client
 npm install
-cp .env.example .env      
-npm run dev               #
+cp .env.example .env      # VITE_API_URL=http://localhost:3001
+npm run dev               # http://localhost:5173
 ```
 
 | Server variable | Purpose |
@@ -133,6 +133,8 @@ several WebSocket servers fed by Redis pub/sub, one running the simulator, plus 
 - Balls get a template line at once. AI lines are batched, written only while someone is
   watching, and capped by the daily quota.
 - One server instance. Rate limits and AI counters reset on restart.
+- On the free Render instance, the first load after idle time can fail while the API wakes up
+  (for example, the leaderboard may show "Could not reach the server" until you retry).
 - Unit tests for scoring and the scoreboard are not written yet.
 - Speech recognition support varies by browser and is limited in Firefox. It may need an
   internet connection and may use browser-managed external speech services.
@@ -141,19 +143,21 @@ several WebSocket servers fed by Redis pub/sub, one running the simulator, plus 
 - Offline scorecards show the last successfully cached match snapshot. Live updates, predictions
   and "Ask the match" need a connection.
 - Offline access needs at least one successful online visit and an activated service worker.
+- The web client's styles live in one large `styles.css` that still needs to be split by feature.
 
 ## Tests
 
 ```bash
-.\scripts\smoke.ps1                               
-cd server && node scripts/test-ws.mjs <API_URL>   
+.\scripts\smoke.ps1                               # live API checks (PowerShell)
+cd server && node scripts/test-ws.mjs <API_URL>   # 50 clients and reconnect
+```
 
-
+## AI usage log
 
 | Tool | Used for |
 |---|---|
-| Claude | Planning, backend code, debugging |
+| Claude | Planning, backend code, debugging, guidance on the PWA, voice input, prediction UI and deployment |
 | Antigravity | Web UI and parts of the backend |
-| Groq (in the product) | Commentary and classifying questions |
+| Groq API (in the product) | Commentary and classifying questions |
 
 I ran, tested and deployed the application.
