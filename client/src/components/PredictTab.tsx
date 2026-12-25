@@ -22,6 +22,29 @@ type PredictTabProps = {
   asPanel?: boolean;
 };
 
+function BucketIcon({ value }: { value: PredictionBucket }) {
+  if (value === "0-5") {
+    return (
+      <svg className="bucket-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      </svg>
+    );
+  }
+  if (value === "6-10") {
+    return (
+      <svg className="bucket-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="4" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="bucket-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+    </svg>
+  );
+}
+
 function MedalIcon({ rank }: { rank: number }) {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -117,23 +140,39 @@ export function PredictTab({
   const legalLeftInCurrentOver = score ? Math.max(0, 6 - (score.legal % 6)) : null;
 
   const prevResult = useMemo(() => {
-    if (!score || !next || next.over <= 0 || balls.length === 0) return null;
-    const prevOver = next.over - 1;
-    const prevKey = makePickKey(next.round ?? score.round, next.innings, prevOver);
-    const pick = savedPicks[prevKey];
-    if (!pick) return null;
-    const overBalls = balls.filter(
-      (b) => b.round === (next.round ?? score.round) && b.innings === next.innings && b.over === prevOver,
-    );
-    const legalCount = overBalls.filter((b) => b.legal).length;
-    if (legalCount < 6) return null;
-    const runs = overBalls.reduce((n, b) => n + b.runs + b.extraRuns, 0);
-    const actualBucket: PredictionBucket = runs <= 5 ? "0-5" : runs <= 10 ? "6-10" : "11+";
-    const order: PredictionBucket[] = ["0-5", "6-10", "11+"];
-    const diff = Math.abs(order.indexOf(pick) - order.indexOf(actualBucket));
-    const pts = diff === 0 ? 10 : diff === 1 ? 3 : 0;
-    return { over: prevOver + 1, runs, pick, pts };
-  }, [score, next, balls, savedPicks]);
+    if (balls.length === 0) return null;
+    const overMap = new Map<
+      string,
+      { round: number; innings: number; over: number; runs: number; legal: number; maxSeq: number }
+    >();
+    for (const b of balls) {
+      const k = `${b.round}-${b.innings}-${b.over}`;
+      let entry = overMap.get(k);
+      if (!entry) {
+        entry = { round: b.round, innings: b.innings, over: b.over, runs: 0, legal: 0, maxSeq: b.seq };
+        overMap.set(k, entry);
+      }
+      entry.runs += b.runs + b.extraRuns;
+      if (b.legal) entry.legal += 1;
+      if (b.seq > entry.maxSeq) entry.maxSeq = b.seq;
+    }
+
+    const completed = [...overMap.values()]
+      .filter((o) => o.legal >= 6)
+      .sort((a, b) => b.maxSeq - a.maxSeq);
+
+    for (const o of completed) {
+      const prevKey = makePickKey(o.round, o.innings, o.over);
+      const pick = savedPicks[prevKey];
+      if (!pick) continue;
+      const actualBucket: PredictionBucket = o.runs <= 5 ? "0-5" : o.runs <= 10 ? "6-10" : "11+";
+      const order: PredictionBucket[] = ["0-5", "6-10", "11+"];
+      const diff = Math.abs(order.indexOf(pick) - order.indexOf(actualBucket));
+      const pts = diff === 0 ? 10 : diff === 1 ? 3 : 0;
+      return { round: o.round, innings: o.innings, over: o.over + 1, runs: o.runs, pick, pts };
+    }
+    return null;
+  }, [balls, savedPicks]);
 
   const myLbSummary = useMemo(() => {
     if (!user) return null;
@@ -224,22 +263,77 @@ export function PredictTab({
           )}
         </div>
 
-        <p className="predict-scoring">
-          Exact pick: <strong>10 pts</strong> · Adjacent: <strong>3 pts</strong> · Incorrect: <strong>0 pts</strong>
-        </p>
+        <div className="predict-scoring-pills" aria-label="Prediction scoring">
+          <span className="ps-pill ps-pill--exact">
+            Exact <strong>+10 pts</strong>
+          </span>
+          <span className="ps-pill ps-pill--adj">
+            Adjacent <strong>+3 pts</strong>
+          </span>
+          <span className="ps-pill ps-pill--miss">
+            Miss <strong>0 pts</strong>
+          </span>
+        </div>
+
         {legalLeftInCurrentOver !== null && next && (
-          <p className="predict-window-note">
-            {legalLeftInCurrentOver === 6
-              ? `Open for Over ${next.over + 1}`
-              : `${legalLeftInCurrentOver} legal ${legalLeftInCurrentOver === 1 ? "ball" : "balls"} left before Over ${next.over + 1} locks`}
-          </p>
-        )}
-        {prevResult && (
-          <div className={`predict-prev-result ${prevResult.pts > 0 ? "is-hit" : "is-miss"}`}>
+          <div className="predict-window-pill">
+            <span className="predict-window-dot" aria-hidden="true" />
             <span>
-              Over {prevResult.over} ({prevResult.runs} runs) · Picked <strong>{prevResult.pick}</strong>
+              {legalLeftInCurrentOver === 6
+                ? `Open for Over ${next.over + 1}`
+                : `${legalLeftInCurrentOver} legal ${legalLeftInCurrentOver === 1 ? "ball" : "balls"} left before Over ${next.over + 1} locks`}
             </span>
-            <strong>{prevResult.pts > 0 ? `+${prevResult.pts} pts` : "0 pts"}</strong>
+          </div>
+        )}
+
+        {prevResult && (
+          <div
+            key={`prev-res-${prevResult.round}-${prevResult.innings}-${prevResult.over}-${prevResult.pts}`}
+            className={`predict-prev-result ${prevResult.pts > 0 ? "is-hit" : "is-miss"} ${prevResult.pts === 10 ? "is-exact" : ""}`}
+            role="status"
+          >
+            {prevResult.pts > 0 && (
+              <div className="predict-pop-particles" aria-hidden="true">
+                <span className="predict-pop-dot" style={{ "--tx": "-44px", "--ty": "-26px", "--c": "#16a34a" } as React.CSSProperties} />
+                <span className="predict-pop-dot" style={{ "--tx": "-24px", "--ty": "-34px", "--c": "#f59e0b" } as React.CSSProperties} />
+                <span className="predict-pop-dot" style={{ "--tx": "0px", "--ty": "-36px", "--c": "#35209a" } as React.CSSProperties} />
+                <span className="predict-pop-dot" style={{ "--tx": "26px", "--ty": "-32px", "--c": "#10b981" } as React.CSSProperties} />
+                <span className="predict-pop-dot" style={{ "--tx": "46px", "--ty": "-24px", "--c": "#eab308" } as React.CSSProperties} />
+                <span className="predict-pop-dot" style={{ "--tx": "-38px", "--ty": "22px", "--c": "#22c55e" } as React.CSSProperties} />
+                <span className="predict-pop-dot" style={{ "--tx": "38px", "--ty": "24px", "--c": "#6366f1" } as React.CSSProperties} />
+                <span className="predict-pop-dot" style={{ "--tx": "10px", "--ty": "28px", "--c": "#f59e0b" } as React.CSSProperties} />
+              </div>
+            )}
+            <div className="predict-prev-left">
+              <span className="predict-prev-icon" aria-hidden="true">
+                {prevResult.pts > 0 ? (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                  </svg>
+                ) : (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <line x1="15" y1="9" x2="9" y2="15" />
+                    <line x1="9" y1="9" x2="15" y2="15" />
+                  </svg>
+                )}
+              </span>
+              <div className="predict-prev-copy">
+                <strong>
+                  {prevResult.pts === 10
+                    ? "Exact hit! Nice call!"
+                    : prevResult.pts === 3
+                      ? "Close pick! Points earned!"
+                      : `Not this time — try Over ${next ? next.over + 1 : prevResult.over + 1}!`}
+                </strong>
+                <span>
+                  Over {prevResult.over} ({prevResult.runs} runs) · Picked {prevResult.pick}
+                </span>
+              </div>
+            </div>
+            <span className="predict-prev-pts">
+              {prevResult.pts > 0 ? `+${prevResult.pts} pts` : "0 pts"}
+            </span>
           </div>
         )}
 
@@ -274,6 +368,7 @@ export function PredictTab({
                     className={`bucket-btn ${isLocked ? "is-locked" : isSelected ? "is-selected" : ""}`}
                     onClick={() => setSelectedBucket(bucket.value)}
                   >
+                    <BucketIcon value={bucket.value} />
                     <span className="bucket-range">
                       {bucket.label}
                       {isLocked && (
