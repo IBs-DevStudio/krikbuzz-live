@@ -3,8 +3,10 @@ import { getInitials } from "../lib/cricket";
 import { BrandEmblem } from "./CricketGraphics";
 import type { LiveScore } from "../hooks/useMatchLive";
 import type { AuthUser, BallEvent, ConnectionStatus } from "../types";
+import { PushToggle } from "./PushToggle";
 
 type MatchNavbarProps = {
+  token: string | null;
   roundLabel: string;
   status: ConnectionStatus;
   user: AuthUser | null;
@@ -13,6 +15,7 @@ type MatchNavbarProps = {
   teamA?: string;
   teamB?: string;
   askOpen: boolean;
+
   onToggleAsk: () => void;
   onOpenLogin: () => void;
   onLogout: () => void;
@@ -50,6 +53,7 @@ function AlertKindIcon({ kind }: { kind: "wicket" | "six" | "four" | "milestone"
 }
 
 export function MatchNavbar({
+  token,
   roundLabel,
   status,
   user,
@@ -69,6 +73,7 @@ export function MatchNavbar({
   const [clearedBeforeSeq, setClearedBeforeSeq] = useState(0);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
   const alertsWrapRef = useRef<HTMLDivElement | null>(null);
+
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -344,6 +349,10 @@ export function MatchNavbar({
                     </div>
                   )}
                 </div>
+                <PushToggle
+                  token={token}
+                  onLogin={onOpenLogin}
+                />
                 {matchAlerts.length === 0 ? (
                   <p className="pmc-alerts-empty">
                     Milestones, boundaries, and wickets will appear here.

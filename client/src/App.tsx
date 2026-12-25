@@ -10,6 +10,7 @@ import { PredictTab } from "./components/PredictTab";
 import { ScorecardTab } from "./components/ScorecardTab";
 import { SquadsPanel } from "./components/SquadsPanel";
 import { OfflineScorecard } from "./components/OfflineScorecard";
+import { useWicketSound } from "./hooks/useWicketSound";
 
 import { useMatchLive } from "./hooks/useMatchLive";
 import { useOfflineScore } from "./hooks/useOfflineScore";
@@ -64,6 +65,7 @@ export function App() {
 
   // Single shared live data & WebSocket hook reused across "/" and "/match"
   const live = useMatchLive(MATCH_ID);
+  useWicketSound();
 
   const navigate = useCallback((nextPath: "/" | "/match", tab?: TabId) => {
     const url = nextPath === "/match" && tab && tab !== "feed" ? `/match?tab=${tab}` : nextPath;
@@ -180,6 +182,7 @@ export function App() {
       ) : (
         <>
           <MatchNavbar
+            token={auth?.token ?? null}
             roundLabel={live.score ? `Round ${live.score.round}` : "Live"}
             status={live.status}
             user={auth?.user ?? null}

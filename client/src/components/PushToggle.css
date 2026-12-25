@@ -1,0 +1,138 @@
+.push-settings {
+  padding: 14px 16px;
+  background: #f7f5ff;
+  border-bottom: 1px solid #e7e2f5;
+}
+
+.push-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.push-settings-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.push-settings-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #302078;
+}
+
+.push-description {
+  margin: 5px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #68647a;
+}
+
+.push-switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 30px;
+  background: #cbc8d8;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.25s ease;
+}
+
+.push-switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 2px 5px #0002;
+  transition: transform 0.25s ease;
+}
+
+.push-switch-on {
+  background: #4326b8;
+}
+
+.push-switch-on span {
+  transform: translateX(20px);
+}
+
+.push-switch:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.push-switch:focus-visible {
+  outline: 3px solid #b8a9f6;
+  outline-offset: 3px;
+}
+
+.push-test-btn {
+  margin-top: 10px;
+  border: 1px solid #ded5ff;
+  background: #ffffff;
+  color: #4326b8;
+  padding: 8px 13px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.push-test-btn:hover {
+  background: #ece7ff;
+}
+
+.push-test-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.push-success {
+  font-size: 12px;
+  color: #087443;
+  margin: 8px 0 0;
+}
+
+.push-error {
+  font-size: 12px;
+  color: #bc263a;
+  margin: 8px 0 0;
+}
+
+.mc-bell-btn.wicket-ringing svg {
+  transform-origin: top center;
+  animation: wicket-bell-ring 0.75s ease-in-out;
+}
+
+@keyframes wicket-bell-ring {
+  0%, 100% {
+    transform: rotate(0);
+  }
+
+  15%, 45%, 75% {
+    transform: rotate(18deg);
+  }
+
+  30%, 60%, 90% {
+    transform: rotate(-18deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .push-switch,
+  .push-switch span,
+  .mc-bell-btn.wicket-ringing svg {
+    animation: none;
+    transition: none;
+  }
+}
