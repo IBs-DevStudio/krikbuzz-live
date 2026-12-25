@@ -13,6 +13,16 @@ const privateKey = process.env.VAPID_PRIVATE_KEY?.trim();
 const subject = process.env.VAPID_SUBJECT?.trim();
 
 let pushEnabled = false;
+console.log("VAPID DEBUG", {
+  publicLength: publicKey?.length,
+  decodedPublic: publicKey
+    ? Buffer.from(publicKey, "base64url").length
+    : 0,
+  privateLength: privateKey?.length,
+  decodedPrivate: privateKey
+    ? Buffer.from(privateKey, "base64url").length
+    : 0,
+});
 
 if (publicKey && privateKey && subject) {
   try {
