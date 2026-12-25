@@ -1,7 +1,7 @@
-import { useMemo, useRef } from "react";
-import type { KeyboardEvent } from "react";
+import { useMemo } from "react";
 import { getBallVisual, getInitials, getThisOverBalls } from "../lib/cricket";
 import { AskSparkleIcon, BrandEmblem } from "./CricketGraphics";
+import { ChaseSummary } from "./ChaseSummary";
 import type { LiveScore } from "../hooks/useMatchLive";
 import type { AuthUser, BallEvent, ConnectionStatus, FlashEvent, TabId } from "../types";
 
@@ -23,13 +23,6 @@ type MatchHeaderProps = {
   onOpenAuth: () => void;
   onGoHome?: () => void;
 };
-
-const TABS: { id: TabId; label: string }[] = [
-  { id: "feed", label: "Feed" },
-  { id: "scorecard", label: "Scorecard" },
-  { id: "predict", label: "Predict" },
-  { id: "ask", label: "Ask" },
-];
 
 const MAX_INNINGS_LEGAL = 30; // 5-over innings
 
@@ -109,30 +102,13 @@ export function MatchHeader({
   flash,
   activeTab,
   onTabChange,
-  mobileScoreSubTab = "stats",
+  mobileScoreSubTab: _mobileScoreSubTab = "stats",
   onMobileScoreSubTabChange,
   showTabs,
   user: _user,
   onOpenAuth: _onOpenAuth,
   onGoHome,
 }: MatchHeaderProps) {
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-
-  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    let nextIndex: number | null = null;
-    if (e.key === "ArrowRight") nextIndex = (index + 1) % TABS.length;
-    else if (e.key === "ArrowLeft") nextIndex = (index - 1 + TABS.length) % TABS.length;
-    else if (e.key === "Home") nextIndex = 0;
-    else if (e.key === "End") nextIndex = TABS.length - 1;
-
-    if (nextIndex !== null) {
-      e.preventDefault();
-      const target = TABS[nextIndex];
-      onTabChange(target.id);
-      tabRefs.current[nextIndex]?.focus();
-    }
-  };
-
   const thisOver = score
     ? getThisOverBalls(balls, score.round, score.innings)
     : { overIndex: null, balls: [] };
@@ -152,8 +128,22 @@ export function MatchHeader({
       .map(([over, runs]) => ({ over, runs }));
   }, [balls, score]);
 
-  // Chase math (innings 2 only) strictly derived when complete Inn 1 data exists
-  const chaseLine = useMemo(() => {
+  // First-innings last 6 legal deliveries & second-innings chase info
+  const last6Summary = useMemo(() => {
+    if (!score || score.innings !== 1) return { runs: 0, count: 0 };
+    const inn1Balls = balls
+      .filter((b) => b.round === score.round && b.innings === 1)
+      .sort((a, b) => a.seq - b.seq);
+    let legalSeen = 0;
+    let totalRuns = 0;
+    for (let i = inn1Balls.length - 1; i >= 0 && legalSeen < 6; i -= 1) {
+      totalRuns += inn1Balls[i].runs + inn1Balls[i].extraRuns;
+      if (inn1Balls[i].legal) legalSeen += 1;
+    }
+    return { runs: totalRuns, count: legalSeen };
+  }, [balls, score]);
+
+  const chaseInfo = useMemo(() => {
     if (!score || score.innings !== 2) return null;
     const inn1 = balls
       .filter((b) => b.round === score.round && b.innings === 1)
@@ -164,20 +154,11 @@ export function MatchHeader({
     const wkts1 = inn1.filter((b) => b.wicket).length;
     if (legal1 < MAX_INNINGS_LEGAL && wkts1 < 10) return null;
     const inn1Runs = inn1.reduce((n, b) => n + b.runs + b.extraRuns, 0);
-    const target = inn1Runs + 1;
-    const need = target - score.runs;
-    const ballsLeft = Math.max(0, MAX_INNINGS_LEGAL - score.legal);
-    if (need <= 0) return `Target ${target} · Reached!`;
-    if (ballsLeft <= 0) return `Target ${target} · Innings complete`;
-    const rrr = ((need / ballsLeft) * 6).toFixed(2);
-    return `Need ${need} off ${ballsLeft} · RRR ${rrr} · Target ${target}`;
+    return { target: inn1Runs + 1, inn1Runs };
   }, [balls, score]);
 
-  const targetOnly = useMemo(() => {
-    if (!chaseLine) return null;
-    const m = /Target\s+(\d+)/.exec(chaseLine);
-    return m ? `Target ${m[1]}` : null;
-  }, [chaseLine]);
+  const maxOvers = MAX_INNINGS_LEGAL / 6;
+  const targetOnly = chaseInfo ? `Target ${chaseInfo.target}` : null;
 
   const statusLabel =
     status === "live" ? "Live" : status === "connecting" ? "Connecting" : "Reconnecting";
@@ -305,14 +286,29 @@ export function MatchHeader({
                       <span className="score-wkts">{score.wickets}</span>
                     </div>
                     <div className="score-pill-meta">
-                      <span>{score.overs} ov</span>
+                      <span>
+                        {score.overs} <span className="score-max-ov">/ {maxOvers} ov</span>
+                      </span>
                       <span className="meta-dot" aria-hidden="true">
                         ·
                       </span>
                       <span>CRR {score.runRate.toFixed(2)}</span>
                     </div>
-                    {chaseLine && (
-                      <div className="chase-math-pill">{chaseLine}</div>
+                    {(score.innings === 1 || chaseInfo) && (
+                      <ChaseSummary
+                        innings={score.innings === 2 ? 2 : 1}
+                        runs={score.runs}
+                        wickets={score.wickets}
+                        legal={score.legal}
+                        maxLegal={MAX_INNINGS_LEGAL}
+                        runRate={score.runRate}
+                        last6Runs={last6Summary.runs}
+                        last6Count={last6Summary.count}
+                        target={chaseInfo?.target ?? null}
+                        inn1Runs={chaseInfo?.inn1Runs ?? null}
+                        battingTeam={teamB || "Team B"}
+                        bowlingTeam={teamA || "Team A"}
+                      />
                     )}
                   </>
                 ) : (
@@ -404,7 +400,7 @@ export function MatchHeader({
                   <strong className="compact-runs">
                     {score.runs}/{score.wickets}
                   </strong>
-                  <span className="compact-overs">({score.overs} ov)</span>
+                  <span className="compact-overs">({score.overs}/{maxOvers} ov)</span>
                   {targetOnly && <span className="compact-target">{targetOnly}</span>}
                 </div>
               ) : (
@@ -416,62 +412,52 @@ export function MatchHeader({
                 </span>
               </div>
             </div>
-
-            <nav className="pill-tabs-bar" role="tablist" aria-label="Match sections">
-              {TABS.map((tab, index) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    ref={(el) => {
-                      tabRefs.current[index] = el;
-                    }}
-                    id={`tab-${tab.id}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-controls={`panel-${tab.id}`}
-                    tabIndex={isActive ? 0 : -1}
-                    className={`pill-tab-btn ${isActive ? "is-active" : ""}`}
-                    onClick={() => onTabChange(tab.id)}
-                    onKeyDown={(e) => handleTabKeyDown(e, index)}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </nav>
           </div>
         </div>
       )}
 
-      {/* Mobile sticky bottom navigation bar (scroll/section switching only) */}
+      {/* Mobile floating Liquid Glass bottom navigation bar */}
       {showTabs && (
-        <nav className="mobile-bottom-bar" aria-label="Quick navigation">
+        <nav
+          className="mobile-bottom-bar mobile-bottom-bar--liquid"
+          aria-label="Quick navigation"
+          style={
+            {
+              "--mb-idx":
+                activeTab === "feed"
+                  ? 0
+                  : activeTab === "scorecard"
+                    ? 1
+                    : activeTab === "predict"
+                      ? 2
+                      : 3,
+            } as React.CSSProperties
+          }
+        >
+          <span className="mb-liquid-thumb" aria-hidden="true" />
           <button
             type="button"
             className={`mb-btn ${activeTab === "feed" ? "is-active" : ""}`}
             onClick={() => handleBottomNav("feed")}
             aria-current={activeTab === "feed" ? "page" : undefined}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
             </svg>
             <span>Feed</span>
           </button>
           <button
             type="button"
-            className={`mb-btn ${activeTab === "scorecard" && mobileScoreSubTab === "squads" ? "is-active" : ""}`}
-            onClick={() => handleBottomNav("squads")}
-            aria-current={activeTab === "scorecard" && mobileScoreSubTab === "squads" ? "page" : undefined}
+            className={`mb-btn ${activeTab === "scorecard" ? "is-active" : ""}`}
+            onClick={() => handleBottomNav("stats")}
+            aria-current={activeTab === "scorecard" ? "page" : undefined}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="3.5" />
-              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-              <path d="M16 3.5a3.5 3.5 0 0 1 0 6.8" />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M18 20V10" />
+              <path d="M12 20V4" />
+              <path d="M6 20v-6" />
             </svg>
-            <span>Squad Info</span>
+            <span>Scorecard</span>
           </button>
           <button
             type="button"
@@ -479,11 +465,11 @@ export function MatchHeader({
             onClick={() => handleBottomNav("predict")}
             aria-current={activeTab === "predict" ? "page" : undefined}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path
                 d="M12 3l2.4 5.2L20 9l-4 4 .9 5.6L12 15.8 7.1 18.6 8 13 4 9l5.6-.8L12 3z"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="2.1"
                 strokeLinejoin="round"
               />
             </svg>
@@ -495,7 +481,7 @@ export function MatchHeader({
             onClick={() => handleBottomNav("ask")}
             aria-current={activeTab === "ask" ? "page" : undefined}
           >
-            <AskSparkleIcon size={18} />
+            <AskSparkleIcon size={16} />
             <span>Ask AI</span>
           </button>
         </nav>

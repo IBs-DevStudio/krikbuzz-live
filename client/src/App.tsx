@@ -241,7 +241,8 @@ export function App() {
                     <span className="skeleton-circle" />
                     <div className="skeleton-line skel-grow" />
                   </div>
-                  <div className="skel-ball-row">
+                  <div className="skel-ball-row"> 
+                    
                     <span className="skeleton-circle" />
                     <div className="skeleton-line skeleton-short" />
                   </div>

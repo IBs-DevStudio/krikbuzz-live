@@ -714,6 +714,16 @@ export function LandingPage({
             </div>
 
             <div className="lp-hero-panel">
+              <video
+                className="lp-hero-video"
+                src="https://res.cloudinary.com/dchmterf0/video/upload/v1798224811/gemini_generated_video_677935c3_o4vbuo.mp4"
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="metadata"
+                aria-hidden="true"
+              />
               <div className="lp-hero-enter-headline">
                 <span className="lp-eyebrow lp-eyebrow-glow">
                   {score
@@ -729,13 +739,13 @@ export function LandingPage({
                       <svg className="lp-hero-title-arc" viewBox="0 0 180 14" fill="none" aria-hidden="true">
                         <defs>
                           <linearGradient id="lpArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <stop offset="0%" stopColor="#4EF2E8" stopOpacity="0" />
-                            <stop offset="35%" stopColor="#9CEBFF" />
-                            <stop offset="65%" stopColor="#B8C4FF" />
-                            <stop offset="100%" stopColor="#9E6BFF" stopOpacity="0" />
+                            <stop offset="0%" stopColor="#4ADE80" stopOpacity="0.15" />
+                            <stop offset="30%" stopColor="#22D3EE" />
+                            <stop offset="68%" stopColor="#FBBF24" />
+                            <stop offset="100%" stopColor="#A855F7" stopOpacity="0.2" />
                           </linearGradient>
                         </defs>
-                        <path d="M4 11 Q90 2 176 11" stroke="url(#lpArcGrad)" strokeWidth="2.6" strokeLinecap="round" />
+                        <path d="M4 11 Q90 2 176 11" stroke="url(#lpArcGrad)" strokeWidth="3.4" strokeLinecap="round" />
                       </svg>
                     </span>
                   </span>

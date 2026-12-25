@@ -103,9 +103,17 @@ input:focus-visible {
 
 .purple-match-card {
   position: relative;
-  background-image: url(/stadium-1.jpg);
+  background-color: #1b1060;
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(16, 12, 48, 0.34) 0%,
+      rgba(16, 12, 48, 0.16) 45%,
+      rgba(12, 10, 34, 0.52) 100%
+    ),
+    url(/stadium2.png);
   background-size: cover;
-  background-position: center 45%;
+  background-position: center center;
   background-repeat: no-repeat;
   color: #ffffff;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72), 0 1px 3px rgba(0, 0, 0, 0.6);
@@ -329,8 +337,8 @@ input:focus-visible {
 }
 
 .team-name {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 13.5px;
+  font-weight: 800;
   color: #ffffff;
   text-align: center;
   line-height: 1.25;
@@ -344,8 +352,8 @@ input:focus-visible {
 }
 
 .team-col.is-bowling .team-name {
-  color: #e4e0ff;
-  font-weight: 600;
+  color: #f2f0ff;
+  font-weight: 700;
 }
 
 .team-role {
@@ -758,10 +766,15 @@ input:focus-visible {
 
   .purple-match-card {
     border-radius: 26px;
+    background-position: center 58%;
+    min-height: 248px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
   }
 
   .pmc-top-row {
-    padding: 16px 28px 6px;
+    padding: 12px 28px 4px;
   }
 
   .brand-title {
@@ -773,7 +786,7 @@ input:focus-visible {
   }
 
   .scoreboard-row {
-    padding: 14px 28px 18px;
+    padding: 10px 28px 12px;
   }
 
   .team-col {
@@ -788,7 +801,9 @@ input:focus-visible {
   }
 
   .team-name {
-    font-size: 18px;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
     text-align: left;
   }
 
@@ -1774,6 +1789,7 @@ input:focus-visible {
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -1955,6 +1971,7 @@ input:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .modal-backdrop,
   .modal-card,
   .auth-spinner {
@@ -2418,7 +2435,7 @@ input:focus-visible {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-   background: #f2f0ec;
+  background: #f2f0ec;
   color: var(--text);
 }
 
@@ -4322,17 +4339,21 @@ input:focus-visible {
     transform: translateX(0);
     box-shadow: 0 0 0 0 rgba(94, 242, 158, 0.9), 0 12px 28px rgba(0, 0, 0, 0.24);
   }
+
   20% {
     transform: translateX(-5px);
     box-shadow: 0 0 0 6px rgba(23, 107, 58, 0.72), 0 12px 28px rgba(0, 0, 0, 0.24);
   }
+
   42% {
     transform: translateX(5px);
     box-shadow: 0 0 0 10px rgba(94, 242, 158, 0.3), 0 12px 28px rgba(0, 0, 0, 0.24);
   }
+
   66% {
     transform: translateX(-2px);
   }
+
   100% {
     transform: translateX(0);
     box-shadow: 0 0 0 14px rgba(94, 242, 158, 0), 0 12px 28px rgba(0, 0, 0, 0.22);
@@ -4344,17 +4365,21 @@ input:focus-visible {
     transform: translateX(0);
     box-shadow: 0 0 0 0 rgba(183, 156, 255, 0.9), 0 12px 28px rgba(0, 0, 0, 0.24);
   }
+
   20% {
     transform: translateX(-5px);
     box-shadow: 0 0 0 6px rgba(53, 32, 154, 0.72), 0 12px 28px rgba(0, 0, 0, 0.24);
   }
+
   42% {
     transform: translateX(5px);
     box-shadow: 0 0 0 10px rgba(183, 156, 255, 0.3), 0 12px 28px rgba(0, 0, 0, 0.24);
   }
+
   66% {
     transform: translateX(-2px);
   }
+
   100% {
     transform: translateX(0);
     box-shadow: 0 0 0 14px rgba(183, 156, 255, 0), 0 12px 28px rgba(0, 0, 0, 0.22);
@@ -4434,10 +4459,12 @@ input:focus-visible {
     transform: scale(0.6);
     box-shadow: 0 0 0 0 rgba(94, 242, 158, 0.85);
   }
+
   45% {
     transform: scale(1.22);
     box-shadow: 0 0 14px 4px rgba(94, 242, 158, 0.55);
   }
+
   100% {
     transform: scale(1);
     box-shadow: 0 0 10px rgba(23, 107, 58, 0.48);
@@ -4498,9 +4525,11 @@ input:focus-visible {
   0% {
     background-color: var(--accent-soft);
   }
+
   40% {
     background-color: #e6f4ec;
   }
+
   100% {
     background-color: #fafafe;
   }
@@ -4517,10 +4546,12 @@ input:focus-visible {
 }
 
 @keyframes emptyBallBob {
+
   0%,
   100% {
     transform: translateY(0);
   }
+
   50% {
     transform: translateY(-4px);
   }
@@ -4709,9 +4740,11 @@ input:focus-visible {
   0% {
     box-shadow: 0 0 0 0 rgba(23, 107, 58, 0.7);
   }
+
   70% {
     box-shadow: 0 0 0 6px rgba(23, 107, 58, 0);
   }
+
   100% {
     box-shadow: 0 0 0 0 rgba(23, 107, 58, 0);
   }
@@ -4867,6 +4900,7 @@ input:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .empty-ball-pulse,
   .over-header-complete,
   .score-card-flash-wicket-a,
@@ -5006,9 +5040,11 @@ input:focus-visible {
   0% {
     box-shadow: 0 0 0 0 rgba(23, 107, 58, 0.55);
   }
+
   70% {
     box-shadow: 0 0 0 7px rgba(23, 107, 58, 0);
   }
+
   100% {
     box-shadow: 0 0 0 0 rgba(23, 107, 58, 0);
   }
@@ -5256,6 +5292,7 @@ input:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .mc-live-dot.dot-live,
   .mc-live-dot.dot-reconnecting,
   .mc-live-dot.dot-connecting {
@@ -5448,14 +5485,17 @@ input:focus-visible {
 }
 
 @keyframes lpMarquee {
+
   0%,
   18% {
     transform: translateX(0);
   }
+
   55%,
   72% {
     transform: translateX(-28%);
   }
+
   92%,
   100% {
     transform: translateX(0);
@@ -5482,10 +5522,12 @@ input:focus-visible {
 }
 
 @keyframes heroBallDrift {
+
   0%,
   100% {
     transform: translate3d(0, 0, 0) rotate(-6deg);
   }
+
   50% {
     transform: translate3d(-6px, -11px, 0) rotate(8deg);
   }
@@ -5501,11 +5543,13 @@ input:focus-visible {
 }
 
 @keyframes eyebrowPulse {
+
   0%,
   100% {
     opacity: 0.9;
     border-color: rgba(94, 242, 158, 0.35);
   }
+
   50% {
     opacity: 1;
     border-color: rgba(94, 242, 158, 0.72);
@@ -5541,6 +5585,7 @@ input:focus-visible {
     opacity: 0;
     transform: translate3d(0, 16px, 0);
   }
+
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
@@ -5577,10 +5622,12 @@ input:focus-visible {
     transform: scale(1);
     color: #5ef29e;
   }
+
   45% {
     transform: scale(1.04);
     color: #5ef29e;
   }
+
   100% {
     transform: scale(1);
     color: #ffffff;
@@ -5592,10 +5639,12 @@ input:focus-visible {
     transform: scale(1);
     color: #ff6b6b;
   }
+
   45% {
     transform: scale(1.05);
     color: #ff6b6b;
   }
+
   100% {
     transform: scale(1);
     color: #ffffff;
@@ -5607,9 +5656,11 @@ input:focus-visible {
     border-left-color: #5ef29e;
     opacity: 0.85;
   }
+
   50% {
     opacity: 1;
   }
+
   100% {
     border-left-color: #5ef29e;
   }
@@ -5619,6 +5670,7 @@ input:focus-visible {
   0% {
     border-left-color: #ff5252;
   }
+
   100% {
     border-left-color: #5ef29e;
   }
@@ -5628,6 +5680,7 @@ input:focus-visible {
   0% {
     box-shadow: 0 0 0 4px rgba(94, 242, 158, 0.72), 0 14px 32px rgba(0, 0, 0, 0.22);
   }
+
   100% {
     box-shadow: 0 0 0 12px rgba(94, 242, 158, 0), 0 14px 32px rgba(0, 0, 0, 0.22);
   }
@@ -5637,6 +5690,7 @@ input:focus-visible {
   0% {
     box-shadow: 0 0 0 4px rgba(198, 40, 40, 0.82), 0 14px 32px rgba(0, 0, 0, 0.22);
   }
+
   100% {
     box-shadow: 0 0 0 12px rgba(198, 40, 40, 0), 0 14px 32px rgba(0, 0, 0, 0.22);
   }
@@ -5676,22 +5730,22 @@ input:focus-visible {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    115deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.36) 50%,
-    transparent 70%
-  );
+  background: linear-gradient(115deg,
+      transparent 30%,
+      rgba(255, 255, 255, 0.36) 50%,
+      transparent 70%);
   transform: translateX(-120%);
   animation: ctaSheenLoop 4s ease-in-out infinite;
   pointer-events: none;
 }
 
 @keyframes ctaSheenLoop {
+
   0%,
   72% {
     transform: translateX(-120%);
   }
+
   100% {
     transform: translateX(120%);
   }
@@ -5771,6 +5825,7 @@ input:focus-visible {
     opacity: 0;
     transform: scale(0.6);
   }
+
   100% {
     opacity: 1;
     transform: scale(1);
@@ -5783,11 +5838,13 @@ input:focus-visible {
     transform: scale(0.6);
     box-shadow: 0 0 0 0 rgba(94, 242, 158, 0.9);
   }
+
   60% {
     opacity: 1;
     transform: scale(1.16);
     box-shadow: 0 0 0 6px rgba(94, 242, 158, 0.35);
   }
+
   100% {
     transform: scale(1);
     box-shadow: 0 0 0 10px rgba(94, 242, 158, 0);
@@ -5800,11 +5857,13 @@ input:focus-visible {
     transform: scale(0.6);
     box-shadow: 0 0 0 0 rgba(198, 40, 40, 0.9);
   }
+
   60% {
     opacity: 1;
     transform: scale(1.16);
     box-shadow: 0 0 0 6px rgba(198, 40, 40, 0.35);
   }
+
   100% {
     transform: scale(1);
     box-shadow: 0 0 0 10px rgba(198, 40, 40, 0);
@@ -5873,12 +5932,10 @@ input:focus-visible {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    115deg,
-    transparent 25%,
-    rgba(255, 255, 255, 0.48) 50%,
-    transparent 75%
-  );
+  background: linear-gradient(115deg,
+      transparent 25%,
+      rgba(255, 255, 255, 0.48) 50%,
+      transparent 75%);
   transform: translateX(-120%);
   animation: badgeGlintOnce 850ms ease-out 260ms 1 both;
   pointer-events: none;
@@ -5888,6 +5945,7 @@ input:focus-visible {
   0% {
     transform: translateX(-120%);
   }
+
   100% {
     transform: translateX(120%);
   }
@@ -5910,16 +5968,18 @@ input:focus-visible {
   z-index: 0;
 }
 
-.lp-cta-band > * {
+.lp-cta-band>* {
   position: relative;
   z-index: 1;
 }
 
 @keyframes ctaGradientShift {
+
   0%,
   100% {
     opacity: 0;
   }
+
   50% {
     opacity: 0.72;
   }
@@ -5951,6 +6011,7 @@ input:focus-visible {
 
 /* Strict prefers-reduced-motion: all animations instant/static */
 @media (prefers-reduced-motion: reduce) {
+
   .lp-hero-ball-float,
   .lp-eyebrow-glow,
   .lp-hero-enter-bg,
@@ -6265,13 +6326,11 @@ input:focus-visible {
   width: 100%;
   padding: 12px 10px;
   border-radius: 14px;
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(23, 107, 58, 0.07) 0px,
-    rgba(23, 107, 58, 0.07) 1px,
-    transparent 1px,
-    transparent 36px
-  );
+  background-image: repeating-linear-gradient(90deg,
+      rgba(23, 107, 58, 0.07) 0px,
+      rgba(23, 107, 58, 0.07) 1px,
+      transparent 1px,
+      transparent 36px);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -6540,6 +6599,7 @@ input:focus-visible {
     opacity: 0;
     transform: translateY(6px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -6758,6 +6818,7 @@ input:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .side-switcher-thumb,
   .side-switcher-btn,
   .side-switcher-icon,
@@ -6966,6 +7027,7 @@ input:focus-visible {
   0% {
     transform: translate3d(0, 0, 0);
   }
+
   100% {
     transform: translate3d(-25%, 0, 0);
   }
@@ -7200,12 +7262,14 @@ input:focus-visible {
 }
 
 @keyframes askTypingBounce {
+
   0%,
   80%,
   100% {
     opacity: 0.35;
     transform: translateY(0);
   }
+
   40% {
     opacity: 1;
     transform: translateY(-3px);
@@ -7273,6 +7337,7 @@ input:focus-visible {
   from {
     transform: rotate(0deg);
   }
+
   to {
     transform: rotate(360deg);
   }
@@ -7282,9 +7347,11 @@ input:focus-visible {
   from {
     transform: rotate(0deg) scale(1);
   }
+
   50% {
     transform: rotate(190deg) scale(1.08);
   }
+
   to {
     transform: rotate(360deg) scale(1);
   }
@@ -7321,9 +7388,11 @@ input:focus-visible {
   0% {
     transform: translateX(-2px) rotate(0deg);
   }
+
   50% {
     transform: translateX(10px) rotate(180deg);
   }
+
   100% {
     transform: translateX(-2px) rotate(360deg);
   }
@@ -7474,6 +7543,7 @@ input:focus-visible {
     opacity: 0;
     transform: translateY(6px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -7481,6 +7551,7 @@ input:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .brand-emblem,
   .lp-brand-link:hover .brand-emblem,
   .mc-brand-link:hover .brand-emblem,
@@ -7501,12 +7572,10 @@ input:focus-visible {
   min-height: 100dvh;
   background-color: #f4f3fa;
   background-image:
-    linear-gradient(
-      180deg,
+    linear-gradient(180deg,
       rgba(245, 245, 248, 0.52) 0%,
       rgba(245, 245, 248, 0.18) 45%,
-      rgba(245, 245, 248, 0.42) 100%
-    ),
+      rgba(245, 245, 248, 0.42) 100%),
     url("/match-bg.jpg");
   background-repeat: no-repeat;
   background-position: center bottom;
@@ -8029,12 +8098,10 @@ input:focus-visible {
 .lp-hero-panel {
   background-color: #f4f2fc;
   background-image:
-    linear-gradient(
-      155deg,
+    linear-gradient(155deg,
       rgba(248, 247, 254, 0.82) 0%,
       rgba(237, 234, 251, 0.76) 54%,
-      rgba(243, 248, 253, 0.84) 100%
-    ),
+      rgba(243, 248, 253, 0.84) 100%),
     url("/stadium-1.jpg");
   background-repeat: no-repeat;
   background-size: cover;
@@ -8072,19 +8139,20 @@ input:focus-visible {
 }
 
 .lp-hero-panel .lp-hero-title-top {
-  color: #13102b;
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(15, 10, 42, 0.58), 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
 .lp-hero-panel .lp-hero-title-accent {
-  background: linear-gradient(90deg, #35209a 0%, #4b31c9 52%, #723ee6 100%);
+  background: linear-gradient(90deg, #4ade80 0%, #22d3ee 42%, #fde047 82%, #f59e0b 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: none;
+  filter: drop-shadow(0 2px 12px rgba(15, 10, 42, 0.62));
 }
 
 .lp-hero-panel .lp-hero-title-arc {
-  filter: drop-shadow(0 2px 6px rgba(75, 49, 201, 0.28));
+  filter: drop-shadow(0 2px 8px rgba(34, 211, 238, 0.65));
 }
 
 .lp-hero-panel .lp-hero-copy {
@@ -8119,23 +8187,19 @@ input:focus-visible {
 }
 
 .lp-hero-panel .lp-hs-hatch {
-  background: repeating-linear-gradient(
-    90deg,
-    rgba(75, 49, 201, 0.34) 0px,
-    rgba(75, 49, 201, 0.34) 2px,
-    transparent 2px,
-    transparent 7px
-  );
+  background: repeating-linear-gradient(90deg,
+      rgba(75, 49, 201, 0.34) 0px,
+      rgba(75, 49, 201, 0.34) 2px,
+      transparent 2px,
+      transparent 7px);
 }
 
 .lp-hero-panel .lp-hs-row.is-active .lp-hs-hatch {
-  background: repeating-linear-gradient(
-    90deg,
-    rgba(56, 189, 248, 0.62) 0px,
-    rgba(56, 189, 248, 0.62) 2px,
-    transparent 2px,
-    transparent 7px
-  );
+  background: repeating-linear-gradient(90deg,
+      rgba(56, 189, 248, 0.62) 0px,
+      rgba(56, 189, 248, 0.62) 2px,
+      transparent 2px,
+      transparent 7px);
 }
 
 .lp-hero-panel .lp-hs-caret {
@@ -8467,6 +8531,7 @@ input:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .stat-fill,
   .over-chevron {
     transition: none !important;
@@ -8648,11 +8713,13 @@ input:focus-visible {
     transform: scale(0.95);
     box-shadow: 0 0 0 0 rgba(23, 163, 74, 0.45);
   }
+
   65% {
     opacity: 1;
     transform: scale(1.02);
     box-shadow: 0 0 0 8px rgba(23, 163, 74, 0);
   }
+
   100% {
     opacity: 1;
     transform: scale(1);
@@ -8665,16 +8732,20 @@ input:focus-visible {
     opacity: 0;
     transform: translateX(0);
   }
+
   25% {
     opacity: 1;
     transform: translateX(-5px);
   }
+
   55% {
     transform: translateX(4px);
   }
+
   80% {
     transform: translateX(-2px);
   }
+
   100% {
     opacity: 1;
     transform: translateX(0);
@@ -8682,6 +8753,7 @@ input:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .predict-prev-result.is-hit,
   .predict-prev-result.is-miss,
   .bucket-btn {
@@ -8720,9 +8792,11 @@ input:focus-visible {
     opacity: 1;
     transform: translate(0, 0) scale(0.4);
   }
+
   70% {
     opacity: 1;
   }
+
   100% {
     opacity: 0;
     transform: translate(var(--tx, 0px), var(--ty, -24px)) scale(1.15);
@@ -8755,12 +8829,10 @@ input:focus-visible {
 
 .side-switcher-thumb {
   border-radius: 999px;
-  background: linear-gradient(
-    165deg,
-    rgba(91, 61, 224, 0.94) 0%,
-    rgba(53, 32, 154, 0.96) 55%,
-    rgba(39, 22, 122, 0.98) 100%
-  );
+  background: linear-gradient(165deg,
+      rgba(91, 61, 224, 0.94) 0%,
+      rgba(53, 32, 154, 0.96) 55%,
+      rgba(39, 22, 122, 0.98) 100%);
   border: 1px solid rgba(255, 255, 255, 0.34);
   box-shadow:
     inset 0 1.5px 1px rgba(255, 255, 255, 0.45),
@@ -8778,11 +8850,9 @@ input:focus-visible {
   right: 6px;
   height: 46%;
   border-radius: 999px;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.28) 0%,
-    rgba(255, 255, 255, 0.02) 100%
-  );
+  background: linear-gradient(180deg,
+      rgba(255, 255, 255, 0.28) 0%,
+      rgba(255, 255, 255, 0.02) 100%);
   pointer-events: none;
 }
 
@@ -8805,6 +8875,7 @@ input:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .side-switcher-thumb,
   .side-switcher-btn {
     transition: none !important;
@@ -8812,5 +8883,392 @@ input:focus-visible {
 
   .side-switcher-btn:active {
     transform: none;
+  }
+}
+
+/* ==========================================================================
+   Universal iOS Liquid Glass Effect Across All Bars (All Screens & Devices)
+   ========================================================================== */
+
+/* Shared frosted glass bars: top navbars, feed header, mobile sticky & bottom bars */
+.lp-nav,
+.mc-navbar,
+.feed-header-bar,
+.mobile-sticky-nav,
+.mobile-bottom-bar {
+  background: rgba(255, 255, 255, 0.66);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border-color: rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 6px 22px rgba(23, 20, 43, 0.07);
+}
+
+.lp-gc-band {
+  background: linear-gradient(90deg,
+      rgba(240, 237, 251, 0.78) 0%,
+      rgba(232, 227, 250, 0.78) 100%);
+  backdrop-filter: blur(14px) saturate(170%);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 4px 16px rgba(23, 20, 43, 0.05);
+}
+
+/* Mobile compact score bar unified in frosted liquid glass */
+.compact-score-bar {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 999px;
+  padding: 6px 12px;
+  color: var(--text);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.92),
+    0 4px 14px rgba(23, 20, 43, 0.06);
+}
+
+.compact-matchup,
+.compact-runs {
+  color: var(--text);
+}
+
+.compact-overs,
+.compact-status-text {
+  color: var(--muted);
+}
+
+/* Pill tab bars: mobile Feed|Scorecard|Predict|Ask & Landing Score|Predictions */
+.pill-tabs-bar,
+.lp-toggle {
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.92),
+    0 6px 20px rgba(23, 20, 43, 0.07);
+}
+
+.pill-tab-btn.is-active,
+.lp-toggle-btn.is-active {
+  background: linear-gradient(165deg,
+      rgba(91, 61, 224, 0.94) 0%,
+      rgba(53, 32, 154, 0.96) 55%,
+      rgba(39, 22, 122, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
+    inset 0 -1px 2px rgba(15, 8, 52, 0.3),
+    0 5px 14px rgba(53, 32, 154, 0.28);
+}
+
+/* Mobile bottom bar liquid glass */
+.mobile-bottom-bar {
+  border-top: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 -8px 26px rgba(23, 20, 43, 0.09);
+}
+
+.mb-btn {
+  border-radius: 14px;
+  transition: background-color 180ms ease, color 180ms ease, transform 180ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.mb-btn:active {
+  transform: scale(0.95);
+}
+
+.mb-btn.is-active {
+  background: linear-gradient(165deg,
+      rgba(91, 61, 224, 0.14) 0%,
+      rgba(53, 32, 154, 0.1) 100%);
+  border: 1px solid rgba(53, 32, 154, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Mobile hamburger drawer liquid glass */
+.lp-mobile-drawer {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-btn {
+    transition: none !important;
+  }
+
+  .mb-btn:active {
+    transform: none;
+  }
+}
+
+/* Refined scoreboard max-overs & 40-50% softer green outer glow */
+.score-max-ov {
+  color: rgba(255, 255, 255, 0.66);
+  font-weight: 500;
+}
+
+.team-a-circle.is-batting {
+  box-shadow: 0 0 0 2px rgba(94, 242, 158, 0.2), 0 4px 12px rgba(0, 0, 0, 0.24);
+}
+
+@keyframes scoreCardSix {
+  0% {
+    box-shadow: 0 0 0 0 rgba(94, 242, 158, 0.45), 0 12px 28px rgba(0, 0, 0, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(94, 242, 158, 0.22), 0 12px 28px rgba(0, 0, 0, 0.22);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(94, 242, 158, 0), 0 12px 28px rgba(0, 0, 0, 0.22);
+  }
+}
+
+@keyframes wicketPulseTeamA {
+  0% {
+    transform: translateX(0);
+    box-shadow: 0 0 0 0 rgba(94, 242, 158, 0.48), 0 12px 28px rgba(0, 0, 0, 0.24);
+  }
+  25% {
+    transform: translateX(-4px);
+    box-shadow: 0 0 0 3px rgba(23, 107, 58, 0.38), 0 12px 28px rgba(0, 0, 0, 0.24);
+  }
+  55% {
+    transform: translateX(3px);
+    box-shadow: 0 0 0 5px rgba(94, 242, 158, 0.16), 0 12px 28px rgba(0, 0, 0, 0.24);
+  }
+  100% {
+    transform: translateX(0);
+    box-shadow: 0 0 0 7px rgba(94, 242, 158, 0), 0 12px 28px rgba(0, 0, 0, 0.22);
+  }
+}
+
+/* Full-bleed background video (/field.mp4) inside .lp-hero-panel */
+.lp-hero-panel {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.lp-hero-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.lp-hero-panel::before {
+  display: none;
+}
+
+.lp-hero-panel .lp-hero-copy {
+  color: #f8f7ff;
+  text-shadow: 0 1px 10px rgba(10, 8, 28, 0.82), 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.lp-hero-panel .lp-copy-hl--purple {
+  color: #e9d5ff;
+  box-shadow: inset 0 -5px 0 rgba(168, 85, 247, 0.45);
+}
+
+.lp-hero-panel .lp-copy-hl--teal {
+  color: #a7f3d0;
+  box-shadow: inset 0 -5px 0 rgba(34, 197, 94, 0.45);
+}
+
+.lp-hero-panel .lp-copy-hl--sky {
+  color: #bae6fd;
+  box-shadow: inset 0 -5px 0 rgba(56, 189, 248, 0.45);
+}
+
+.lp-hero-panel .lp-copy-cta {
+  color: #ffffff;
+  text-decoration-color: #fde047;
+}
+
+.lp-hero-panel > :not(.lp-hero-video) {
+  position: relative;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-hero-video {
+    display: none;
+  }
+}
+
+/* Clean, high-contrast Mobile Hamburger Drawer */
+.lp-mobile-overlay.is-open {
+  background: rgba(15, 11, 40, 0.46);
+  backdrop-filter: blur(2px);
+}
+
+.lp-mobile-drawer {
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  padding: 12px 16px 18px;
+  border-radius: 0 0 20px 20px;
+  border-bottom: 1px solid rgba(53, 32, 154, 0.12);
+  box-shadow: 0 18px 42px rgba(17, 12, 46, 0.18);
+  gap: 4px;
+}
+
+.lp-mobile-link {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  text-align: left;
+}
+
+.lp-mobile-link:hover {
+  background: #f3f1fc;
+}
+
+.lp-mobile-link-accent {
+  background: #efecfc;
+  color: var(--accent);
+}
+
+.lp-mobile-auth {
+  justify-content: flex-start;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 14px 14px 8px;
+  border-radius: 0;
+  border-top: 1px solid var(--divider);
+}
+
+/* Remove white seam between hero image and video */
+.lp-hero-grid {
+  gap: 0;
+}
+
+.lp-hero-panel {
+  border-left: 0;
+}
+
+@media (min-width: 960px) {
+  .lp-hero-panel {
+    margin-left: -2px;
+  }
+}
+
+/* ==========================================================================
+   Compact Floating Liquid Glass Mobile Bottom Bar (gliding lens thumb)
+   ========================================================================== */
+
+@media (max-width: 959px) {
+  .mobile-bottom-bar--liquid {
+    --mb-idx: 0;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 4px;
+    border-radius: 999px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    background: linear-gradient(
+      135deg,
+      rgba(235, 230, 253, 0.82) 0%,
+      rgba(222, 217, 249, 0.78) 52%,
+      rgba(232, 238, 253, 0.82) 100%
+    );
+    backdrop-filter: blur(22px) saturate(190%);
+    -webkit-backdrop-filter: blur(22px) saturate(190%);
+    border: 1px solid rgba(255, 255, 255, 0.76);
+    box-shadow:
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.9),
+      inset 0 -2px 4px rgba(53, 32, 154, 0.1),
+      0 12px 30px rgba(39, 22, 122, 0.18);
+  }
+
+  .mb-liquid-thumb {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    bottom: 4px;
+    width: calc((100% - 8px) / 4);
+    border-radius: 999px;
+    background: linear-gradient(
+      165deg,
+      rgba(91, 61, 224, 0.94) 0%,
+      rgba(53, 32, 154, 0.96) 55%,
+      rgba(39, 22, 122, 0.98) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.36);
+    box-shadow:
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.48),
+      inset 0 -1px 2px rgba(15, 8, 52, 0.34),
+      0 5px 14px rgba(53, 32, 154, 0.32);
+    transform: translateX(calc(var(--mb-idx) * 100%));
+    transition: transform 0.44s cubic-bezier(0.34, 1.38, 0.64, 1);
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .mb-liquid-thumb::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 6px;
+    right: 6px;
+    height: 45%;
+    border-radius: 999px;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.32) 0%,
+      rgba(255, 255, 255, 0.02) 100%
+    );
+  }
+
+  .mobile-bottom-bar--liquid .mb-btn {
+    position: relative;
+    z-index: 1;
+    min-height: 44px;
+    padding: 4px 2px;
+    gap: 2px;
+    border: 0;
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 999px;
+    font-size: 10.5px;
+    color: var(--muted);
+    transition: color 0.22s ease, transform 0.2s cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+
+  .mobile-bottom-bar--liquid .mb-btn.is-active {
+    color: #ffffff;
+  }
+
+  .main-content {
+    padding-bottom: 84px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-liquid-thumb,
+  .mobile-bottom-bar--liquid .mb-btn {
+    transition: none !important;
   }
 }

@@ -358,7 +358,7 @@ export function ScorecardTab({
               <div>
                 <h2 className="card-title">{selected?.teamName || "Batting"}</h2>
                 <p className="card-subtitle">
-                  Batting · {card.totalRuns}/{card.totalWickets} ({formatOvers(card.totalLegal)} ov)
+                  Batting · {card.totalRuns}/{card.totalWickets} ({formatOvers(card.totalLegal)} / 5 ov)
                 </p>
               </div>
               {isPartial && (
