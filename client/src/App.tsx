@@ -9,7 +9,11 @@ import { MatchNavbar } from "./components/MatchNavbar";
 import { PredictTab } from "./components/PredictTab";
 import { ScorecardTab } from "./components/ScorecardTab";
 import { SquadsPanel } from "./components/SquadsPanel";
+import { OfflineScorecard } from "./components/OfflineScorecard";
+
 import { useMatchLive } from "./hooks/useMatchLive";
+import { useOfflineScore } from "./hooks/useOfflineScore";
+
 import { loadAuth, saveAuth } from "./lib/storage";
 import type { AuthResponse, TabId } from "./types";
 
@@ -112,10 +116,42 @@ export function App() {
     }
   };
 
-  const handleLogout = () => {
+    const handleLogout = () => {
     setAuth(null);
     saveAuth(null);
   };
+
+  // Offline PWA Scorecard
+  const { isOffline, cachedScore } = useOfflineScore({
+    matchId: MATCH_ID,
+    teamA: live.teamA,
+    teamB: live.teamB,
+    score: live.score,
+    balls: live.balls,
+    lastSeq: live.lastSeq,
+    initialReplaySeq: live.initialReplaySeq,
+    status: live.status,
+  });
+
+  // Recover connection when internet returns
+  useEffect(() => {
+    const handleOnline = () => {
+      if (live.error) {
+        live.retry();
+      }
+    };
+
+    window.addEventListener("online", handleOnline);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [live.error, live.retry]);
+
+  // Show saved scorecard when offline
+  if (isOffline) {
+    return <OfflineScorecard data={cachedScore} />;
+  }
 
   return (
     <div className={route === "/match" ? "app-shell app-shell--match" : "app-shell"}>
@@ -360,6 +396,7 @@ export function App() {
                       <PredictTab
                         matchId={MATCH_ID}
                         score={live.score}
+                        balls={live.balls}
                         token={auth?.token ?? null}
                         user={auth?.user ?? null}
                         completedOverCount={live.completedOverCount}
@@ -464,6 +501,7 @@ export function App() {
                   <PredictTab
                     matchId={MATCH_ID}
                     score={live.score}
+                    balls={live.balls}
                     token={auth?.token ?? null}
                     user={auth?.user ?? null}
                     completedOverCount={live.completedOverCount}

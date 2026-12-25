@@ -8203,3 +8203,272 @@ input:focus-visible {
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
+
+/* ==========================================================================
+   Competition Polish: Connection Badge, Alerts Icons, Feed Collapsible,
+   Leaderboard Medals, Prediction Window, Progress Transitions, Mobile Touch
+   ========================================================================== */
+
+.pmc-conn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(17, 14, 42, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+}
+
+.pmc-conn-badge .status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.pmc-conn-badge.status-reconnecting .status-dot,
+.pmc-conn-badge.status-connecting .status-dot {
+  background: #f59e0b;
+}
+
+.compact-target {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  background: rgba(53, 32, 154, 0.08);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.compact-status-text.status-reconnecting,
+.compact-status-text.status-connecting {
+  color: #b45309;
+  font-weight: 700;
+}
+
+/* Match Alerts SVG icon & Mark-read/Clear actions */
+.pmc-alerts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pmc-alerts-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pmc-alerts-act-btn {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pmc-alerts-act-btn:hover {
+  background: rgba(53, 32, 154, 0.1);
+}
+
+.pmc-alerts-act-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.pmc-alert-icon-wrap {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(53, 32, 154, 0.1);
+  color: var(--accent);
+}
+
+.pmc-alert-item--wicket .pmc-alert-icon-wrap {
+  background: rgba(198, 40, 40, 0.12);
+  color: var(--wicket);
+}
+
+.pmc-alert-item--six .pmc-alert-icon-wrap,
+.pmc-alert-item--four .pmc-alert-icon-wrap {
+  background: rgba(23, 107, 58, 0.12);
+  color: var(--boundary);
+}
+
+.pmc-alert-item--milestone .pmc-alert-icon-wrap {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+}
+
+/* FeedTab: collapsible over headers + floating Jump to latest */
+.over-card-header-btn {
+  width: 100%;
+  border: 0;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.over-card-header-btn:disabled {
+  cursor: default;
+}
+
+.over-card-header-btn:not(:disabled):hover {
+  background: rgba(53, 32, 154, 0.04);
+}
+
+.over-card-header-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.over-chevron {
+  color: var(--muted);
+  transition: transform 200ms ease;
+  flex-shrink: 0;
+}
+
+.over-chevron.is-collapsed {
+  transform: rotate(-90deg);
+}
+
+.feed-jump-btn {
+  position: sticky;
+  top: 66px;
+  z-index: 25;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(53, 32, 154, 0.34);
+  cursor: pointer;
+}
+
+.feed-jump-btn:hover {
+  background: #462bc2;
+}
+
+.feed-jump-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* ScorecardTab smooth progress bar transitions & non-color percentages */
+.stat-fill {
+  transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stat-pct {
+  font-size: 0.72em;
+  font-weight: 600;
+  opacity: 0.78;
+}
+
+/* PredictTab window indicator, previous result, and gold/silver/bronze medals */
+.predict-window-note {
+  margin: -4px 0 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.predict-prev-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  background: #f5f4fb;
+  color: var(--text);
+}
+
+.predict-prev-result.is-hit {
+  background: rgba(23, 107, 58, 0.1);
+  color: #14532d;
+}
+
+.predict-prev-result.is-miss {
+  background: #f4f3f8;
+  color: var(--muted);
+}
+
+.rank-badge.rank-gold {
+  background: #d97706;
+  color: #ffffff;
+}
+
+.rank-badge.rank-silver {
+  background: #64748b;
+  color: #ffffff;
+}
+
+.rank-badge.rank-bronze {
+  background: #b45309;
+  color: #ffffff;
+}
+
+.rank-move {
+  margin-left: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-move.is-up {
+  color: var(--boundary);
+}
+
+.rank-move.is-down {
+  color: var(--wicket);
+}
+
+/* Mobile touch-target & 320px-414px safety */
+@media (max-width: 639px) {
+  .mb-btn {
+    min-height: 44px;
+  }
+
+  .filter-pill {
+    min-height: 38px;
+  }
+
+  .pmc-alerts-popover {
+    right: -6px;
+    width: min(300px, calc(100vw - 24px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-fill,
+  .over-chevron {
+    transition: none !important;
+  }
+}

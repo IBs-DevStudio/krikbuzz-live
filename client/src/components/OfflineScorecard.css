@@ -1,0 +1,177 @@
+.offline-page {
+  min-height: 100vh;
+  background: #f5f5fb;
+  color: #19172e;
+}
+
+.offline-navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 5%;
+  background: white;
+  border-bottom: 1px solid #e8e5f3;
+}
+
+.offline-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #241267;
+  font-size: 18px;
+}
+
+.offline-brand img {
+  object-fit: contain;
+}
+
+.offline-badge {
+  background: #fff1dc;
+  color: #955300;
+  border: 1px solid #f6d59e;
+  border-radius: 30px;
+  padding: 6px 15px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.offline-container {
+  max-width: 950px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  margin-bottom: 20px;
+  background: #fff8e8;
+  border: 1px solid #f3d99f;
+  border-radius: 16px;
+  color: #834900;
+}
+
+.offline-banner svg {
+  flex-shrink: 0;
+}
+
+.offline-banner p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.offline-hero {
+  padding: 32px 20px;
+  border-radius: 24px;
+  text-align: center;
+  color: white;
+
+  background:
+    linear-gradient(
+      120deg,
+      rgba(28, 16, 76, 0.9),
+      rgba(35, 20, 88, 0.72)
+    ),
+    url("/stadium.webp") center / cover;
+
+  box-shadow: 0 8px 25px rgba(37, 22, 95, 0.15);
+}
+
+.offline-round {
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.offline-hero h2 {
+  color: white;
+  margin: 14px 0;
+  font-size: clamp(18px, 4vw, 26px);
+}
+
+.offline-team {
+  margin: 8px 0;
+  color: #c7f9df;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.offline-score {
+  font-size: clamp(46px, 10vw, 74px);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.offline-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 8px 18px;
+  border-radius: 30px;
+  background: rgba(0, 0, 0, 0.3);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.offline-update {
+  margin: 16px 0;
+  text-align: right;
+  color: #68647a;
+  font-size: 13px;
+}
+
+.offline-footer {
+  margin: 24px 0;
+  text-align: center;
+  color: #68647a;
+  font-size: 13px;
+}
+
+.offline-empty {
+  margin-top: 15vh;
+  text-align: center;
+  padding: 36px;
+  background: white;
+  border-radius: 20px;
+}
+
+.offline-empty p {
+  color: #68647a;
+  line-height: 1.6;
+}
+
+.offline-empty button {
+  padding: 12px 24px;
+  border: none;
+  border-radius: 12px;
+  background: #4326b8;
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .offline-container {
+    padding: 16px 12px;
+  }
+
+  .offline-hero {
+    padding: 24px 12px;
+    border-radius: 18px;
+  }
+
+  .offline-banner {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .offline-stats {
+    font-size: 13px;
+  }
+}

@@ -318,14 +318,18 @@ export function ScorecardTab({
               </div>
               <div className="stat-bars-list">
                 {comparison.rows.map((row) => (
-                  <div key={row.label} className="stat-bar-item">
+                  <div
+                    key={row.label}
+                    className="stat-bar-item"
+                    aria-label={`${row.label}: ${row.leftVal} (${row.leftPct}%) versus ${row.rightVal} (${row.rightPct}%)`}
+                  >
                     <div className="stat-bar-meta">
                       <span className={`stat-val val-${row.leftTone ?? "accent"}`}>
-                        {row.leftVal}
+                        {row.leftVal} <small className="stat-pct">({row.leftPct}%)</small>
                       </span>
                       <span className="stat-label">{row.label}</span>
                       <span className={`stat-val val-${row.rightTone ?? "accent"}`}>
-                        {row.rightVal}
+                        <small className="stat-pct">({row.rightPct}%)</small> {row.rightVal}
                       </span>
                     </div>
                     <div className="stat-bar-track-pair" aria-hidden="true">
@@ -444,17 +448,30 @@ export function ScorecardTab({
                   </tr>
                 </thead>
                 <tbody>
-                  {card.bowlers.map((row) => (
-                    <tr key={row.bowler}>
-                      <td className="col-name">
-                        <span className="player-name">{row.bowler}</span>
-                      </td>
-                      <td className="col-num">{row.overs}</td>
-                      <td className="col-num">{row.runs}</td>
-                      <td className="col-num cell-strong">{row.wickets}</td>
-                      <td className="col-num">{row.econ}</td>
-                    </tr>
-                  ))}
+                  {card.bowlers.map((row) => {
+                    const isBowlingNow =
+                      score !== null &&
+                      selected?.round === score.round &&
+                      selected?.innings === score.innings &&
+                      duel?.bowler.bowler === row.bowler;
+                    return (
+                      <tr
+                        key={row.bowler}
+                        className={isBowlingNow ? `row-active ${bowlTeamClass}` : ""}
+                      >
+                        <td className="col-name">
+                          <span className="player-name">
+                            {row.bowler}
+                            {isBowlingNow ? "*" : ""}
+                          </span>
+                        </td>
+                        <td className="col-num">{row.overs}</td>
+                        <td className="col-num">{row.runs}</td>
+                        <td className="col-num cell-strong">{row.wickets}</td>
+                        <td className="col-num">{row.econ}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getBallCommentary, getBallVisual } from "../lib/cricket";
 import { FlashEventIcon } from "./CricketGraphics";
 import type { BallEvent, FlashEvent } from "../types";
@@ -23,6 +23,44 @@ type OverGroup = {
 };
 
 export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTabProps) {
+  const [collapsedOvers, setCollapsedOvers] = useState<Record<string, boolean>>({});
+  const [showJumpBtn, setShowJumpBtn] = useState(false);
+  const feedTopRef = useRef<HTMLDivElement | null>(null);
+  const prevLatestRef = useRef<number | null>(latestBallSeq);
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (!feedTopRef.current) return;
+      const top = feedTopRef.current.getBoundingClientRect().top;
+      if (top >= 40) setShowJumpBtn(false);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (latestBallSeq === null || latestBallSeq === prevLatestRef.current) return;
+    prevLatestRef.current = latestBallSeq;
+    if (!feedTopRef.current) return;
+    const top = feedTopRef.current.getBoundingClientRect().top;
+    if (top < -120) {
+      setShowJumpBtn(true);
+    }
+  }, [latestBallSeq]);
+
+  const jumpToLatest = () => {
+    setShowJumpBtn(false);
+    if (!feedTopRef.current) return;
+    const navH =
+      (document.querySelector(".mc-navbar")?.getBoundingClientRect().height ?? 0) +
+      (document.querySelector(".compact-sticky-bar")?.getBoundingClientRect().height ?? 0);
+    const y = Math.max(0, feedTopRef.current.getBoundingClientRect().top + window.scrollY - navH - 12);
+    window.scrollTo({ top: y, behavior: "smooth" });
+  };
+
+  const toggleOver = (key: string) => {
+    setCollapsedOvers((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
   const groups = useMemo<OverGroup[]>(() => {
     const map = new Map<string, OverGroup>();
     const descending = [...balls].sort((a, b) => b.seq - a.seq);
@@ -112,14 +150,31 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
           </p>
         </div>
       ) : (
-        <div className="feed-stack">
-          {groups.map((group) => {
+        <div className="feed-stack" ref={feedTopRef}>
+          {showJumpBtn && (
+            <button
+              type="button"
+              className="feed-jump-btn"
+              onClick={jumpToLatest}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+              <span>New ball · Jump to latest</span>
+            </button>
+          )}
+          {groups.map((group, groupIdx) => {
             const teamClass = group.innings === 1 ? "over-team-a" : "over-team-b";
+            const isCollapsed = groupIdx > 0 && Boolean(collapsedOvers[group.key]);
             return (
               <div key={group.key} className={`card over-card ${teamClass}`}>
-                <div
+                <button
+                  type="button"
                   key={group.completedNow ? `${group.key}-done` : group.key}
-                  className={`over-card-header ${group.completedNow ? "over-header-complete" : ""}`}
+                  className={`over-card-header over-card-header-btn ${group.completedNow ? "over-header-complete" : ""}`}
+                  aria-expanded={!isCollapsed}
+                  disabled={groupIdx === 0}
+                  onClick={() => toggleOver(group.key)}
                 >
                   <div className="over-card-title">
                     <span className={`over-pill ${teamClass}`}>Over {group.over + 1}</span>
@@ -136,10 +191,27 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
                         {group.wickets} wkt
                       </span>
                     )}
+                    {groupIdx > 0 && (
+                      <svg
+                        className={`over-chevron ${isCollapsed ? "is-collapsed" : ""}`}
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
+                    )}
                   </div>
-                </div>
+                </button>
 
-                <ul className="ball-list">
+                {!isCollapsed && (
+                  <ul className="ball-list">
                   {group.balls.map((ball) => {
                     const visual = getBallVisual(ball);
                     const isLatest = ball.seq === latestBallSeq;
@@ -185,7 +257,8 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
                       </li>
                     );
                   })}
-                </ul>
+                  </ul>
+                )}
               </div>
             );
           })}

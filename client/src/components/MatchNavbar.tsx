@@ -19,6 +19,36 @@ type MatchNavbarProps = {
   onGoHome: () => void;
 };
 
+function AlertKindIcon({ kind }: { kind: "wicket" | "six" | "four" | "milestone" }) {
+  if (kind === "wicket") {
+    return (
+      <svg className="pmc-alert-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M6 20V6M12 20V6M18 20V6M4 6h16" />
+      </svg>
+    );
+  }
+  if (kind === "six") {
+    return (
+      <svg className="pmc-alert-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+      </svg>
+    );
+  }
+  if (kind === "four") {
+    return (
+      <svg className="pmc-alert-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v10M7 12h10" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="pmc-alert-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+    </svg>
+  );
+}
+
 export function MatchNavbar({
   roundLabel,
   status,
@@ -36,6 +66,7 @@ export function MatchNavbar({
   const [menuOpen, setMenuOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [seenAlertSeq, setSeenAlertSeq] = useState(0);
+  const [clearedBeforeSeq, setClearedBeforeSeq] = useState(0);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
   const alertsWrapRef = useRef<HTMLDivElement | null>(null);
 
@@ -144,8 +175,8 @@ export function MatchNavbar({
       }
     }
 
-    return items.slice(0, 6);
-  }, [balls, score, teamA, teamB]);
+    return items.filter((a) => a.seq > clearedBeforeSeq).slice(0, 6);
+  }, [balls, score, teamA, teamB, clearedBeforeSeq]);
 
   const latestAlertSeq = matchAlerts.reduce((m, a) => Math.max(m, a.seq), 0);
   const hasUnreadAlerts = latestAlertSeq > seenAlertSeq && matchAlerts.length > 0;
@@ -287,7 +318,32 @@ export function MatchNavbar({
 
             {alertsOpen && (
               <div className="pmc-alerts-popover" role="region" aria-label="Match alerts">
-                <div className="pmc-alerts-head">Match Alerts</div>
+                <div className="pmc-alerts-head">
+                  <span>Match Alerts</span>
+                  {matchAlerts.length > 0 && (
+                    <div className="pmc-alerts-actions">
+                      {hasUnreadAlerts && (
+                        <button
+                          type="button"
+                          className="pmc-alerts-act-btn"
+                          onClick={() => setSeenAlertSeq(latestAlertSeq)}
+                        >
+                          Mark read
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="pmc-alerts-act-btn"
+                        onClick={() => {
+                          setClearedBeforeSeq(latestAlertSeq);
+                          setSeenAlertSeq(latestAlertSeq);
+                        }}
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+                </div>
                 {matchAlerts.length === 0 ? (
                   <p className="pmc-alerts-empty">
                     Milestones, boundaries, and wickets will appear here.
@@ -296,7 +352,9 @@ export function MatchNavbar({
                   <ul className="pmc-alerts-list">
                     {matchAlerts.map((a) => (
                       <li key={a.id} className={`pmc-alert-item pmc-alert-item--${a.kind}`}>
-                        <span className="pmc-alert-dot" aria-hidden="true" />
+                        <span className="pmc-alert-icon-wrap">
+                          <AlertKindIcon kind={a.kind} />
+                        </span>
                         <div className="pmc-alert-copy">
                           <strong>{a.title}</strong>
                           <span>{a.detail}</span>

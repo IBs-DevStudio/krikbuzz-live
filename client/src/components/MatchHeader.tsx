@@ -169,8 +169,15 @@ export function MatchHeader({
     const ballsLeft = Math.max(0, MAX_INNINGS_LEGAL - score.legal);
     if (need <= 0) return `Target ${target} · Reached!`;
     if (ballsLeft <= 0) return `Target ${target} · Innings complete`;
-    return `Need ${need} off ${ballsLeft} · Target ${target}`;
+    const rrr = ((need / ballsLeft) * 6).toFixed(2);
+    return `Need ${need} off ${ballsLeft} · RRR ${rrr} · Target ${target}`;
   }, [balls, score]);
+
+  const targetOnly = useMemo(() => {
+    if (!chaseLine) return null;
+    const m = /Target\s+(\d+)/.exec(chaseLine);
+    return m ? `Target ${m[1]}` : null;
+  }, [chaseLine]);
 
   const statusLabel =
     status === "live" ? "Live" : status === "connecting" ? "Connecting" : "Reconnecting";
@@ -224,8 +231,18 @@ export function MatchHeader({
             key={flash ? `flash-${flash.id}` : "steady"}
             className={`purple-match-card ${cardFlashClass}`}
           >
-            {/* Top row: Centered Logo & Round */}
+            {/* Top row: Connection status | Centered Logo & Round */}
             <div className="pmc-top-row pmc-top-row--right-cluster">
+              <div className="pmc-top-left">
+                <span
+                  className={`pmc-conn-badge status-${status}`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span className="status-dot" aria-hidden="true" />
+                  <span>{statusLabel}</span>
+                </span>
+              </div>
               <div className="pmc-title-center">
                 {onGoHome ? (
                   <a
@@ -388,12 +405,15 @@ export function MatchHeader({
                     {score.runs}/{score.wickets}
                   </strong>
                   <span className="compact-overs">({score.overs} ov)</span>
+                  {targetOnly && <span className="compact-target">{targetOnly}</span>}
                 </div>
               ) : (
                 <span className="compact-overs">—/—</span>
               )}
               <div className="compact-score-right">
-                <span className="compact-status-text">{statusLabel}</span>
+                <span className={`compact-status-text status-${status}`}>
+                  {status === "live" ? "Live" : `${statusLabel} (cached)`}
+                </span>
               </div>
             </div>
 
