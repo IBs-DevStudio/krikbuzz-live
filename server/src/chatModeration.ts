@@ -1,3 +1,4 @@
+import { geminiDecision } from "./gemini";
 import {
   requestOpenRouter,
   resolveOpenRouterModel,
@@ -5,6 +6,11 @@ import {
 } from "./openrouter";
 
 export type ModerationStatus = "safe" | "abusive" | "unavailable";
+
+const GEMINI_TIMEOUT_MS = 3000;
+const TOTAL_MODERATION_BUDGET_MS = 8500;
+const ABUSE_THRESHOLD = 0.7;
+const SAFE_THRESHOLD = 0.3;
 
 const SYSTEM_PROMPT = `
 You are an AI moderator for Krikbuzz Live cricket fan chat.
@@ -55,9 +61,15 @@ const STRICT_MODERATION_FORMAT: OpenRouterResponseFormat = {
 
 const STRICT_VERDICT_RE = /^\s*\{\s*"abusive"\s*:\s*(true|false)\s*\}\s*$/;
 
-export async function moderateWithAI(
-  text: string
+async function moderateWithOpenRouter(
+  text: string,
+  remainingBudgetMs: number
 ): Promise<ModerationStatus> {
+  if (remainingBudgetMs < 1000) {
+    return "unavailable";
+  }
+
+  const start = Date.now();
   const model = resolveOpenRouterModel(
     process.env.OPENROUTER_MODERATION_MODEL
   );
@@ -73,12 +85,22 @@ export async function moderateWithAI(
       attempt === 1 ? STRICT_MODERATION_FORMAT : undefined,
     validateContent: (content) => STRICT_VERDICT_RE.test(content),
     maxAttempts: 2,
-    timeoutMs: 4000,
-    totalBudgetMs: 7000,
-    maxRetryAfterMs: 1500,
+    timeoutMs: Math.min(4000, remainingBudgetMs),
+    totalBudgetMs: remainingBudgetMs,
+    maxRetryAfterMs: 1200,
   });
 
+  const durationMs = Date.now() - start;
+
   if (!result.ok) {
+    console.warn("[moderation]", {
+      provider: "openrouter",
+      model: result.model,
+      feature: "moderation",
+      durationMs,
+      success: false,
+      reason: result.reason,
+    });
     return "unavailable";
   }
 
@@ -87,5 +109,61 @@ export async function moderateWithAI(
     return "unavailable";
   }
 
-  return match[1] === "true" ? "abusive" : "safe";
+  const verdict: ModerationStatus =
+    match[1] === "true" ? "abusive" : "safe";
+
+  console.info("[moderation]", {
+    provider: "openrouter",
+    model: result.model,
+    feature: "moderation",
+    durationMs,
+    success: true,
+    verdict,
+  });
+
+  return verdict;
+}
+
+export async function moderateWithAI(
+  text: string
+): Promise<ModerationStatus> {
+  const start = Date.now();
+
+  const gemini = await geminiDecision({
+    text,
+    timeoutMs: GEMINI_TIMEOUT_MS,
+  });
+
+  if (gemini.ok) {
+    if (gemini.noul >= ABUSE_THRESHOLD) {
+      console.info("[moderation]", {
+        provider: "gemini",
+        model: gemini.model,
+        feature: "moderation",
+        durationMs: gemini.durationMs,
+        success: true,
+        verdict: "abusive",
+      });
+      return "abusive";
+    }
+
+    if (gemini.noul <= SAFE_THRESHOLD) {
+      console.info("[moderation]", {
+        provider: "gemini",
+        model: gemini.model,
+        feature: "moderation",
+        durationMs: gemini.durationMs,
+        success: true,
+        verdict: "safe",
+      });
+      return "safe";
+    }
+  }
+
+  // Uncertain Gemini score (0.30 < noul < 0.70) or Gemini provider failure:
+  // fall back to OpenRouter within remaining total moderation budget.
+  const remainingBudgetMs =
+    TOTAL_MODERATION_BUDGET_MS - (Date.now() - start);
+
+  return moderateWithOpenRouter(text, remainingBudgetMs);
 }

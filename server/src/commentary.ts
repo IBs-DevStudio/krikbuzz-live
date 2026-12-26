@@ -1,6 +1,7 @@
 import type { EventEmitter } from "events";
 import type { Ball } from "@prisma/client";
 import { prisma } from "./db";
+import { geminiGenerateContent } from "./gemini";
 import {
   isAllowedFreeModel,
   requestOpenRouter,
@@ -14,6 +15,7 @@ type Facts = {
   extra: string | null;
   extraRuns: number;
   wicket: boolean;
+  legal?: boolean;
 };
 
 // Instant line built only from the ball data
@@ -28,26 +30,77 @@ export function templateLine(b: Facts) {
   return `${who}: ${b.runs} ${b.runs === 1 ? "run" : "runs"}.`;
 }
 
+// Selective AI commentary: wickets, legal fours, and legal sixes only
+export function isEligibleForAiCommentary(b: Facts): boolean {
+  if (b.wicket) return true;
+  const isLegal = b.legal ?? b.extra === null;
+  return isLegal && b.extra === null && (b.runs === 4 || b.runs === 6);
+}
+
 const BATCH = 4;
-const GAP_MS = 7000; // stays under 10 requests a minute
-const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT ?? 90);
+const MAX_BATCH_WAIT_MS = 30_000;
+const GAP_MS = 7000;
+const DEFAULT_GEMINI_DAILY_LIMIT = 400;
 const RATE_LIMIT_COOLDOWN_MS = 60_000;
 const AUTH_ERROR_COOLDOWN_MS = 300_000;
+const GEMINI_TIMEOUT_MS = 12_000;
+
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-3.1-flash-lite";
+
+export function resolveCommentaryDailyLimit(): number {
+  const candidates = [DEFAULT_GEMINI_DAILY_LIMIT];
+  for (const raw of [
+    process.env.GEMINI_COMMENTARY_DAILY_LIMIT,
+    process.env.AI_DAILY_LIMIT,
+  ]) {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      candidates.push(Math.floor(parsed));
+    }
+  }
+  return Math.min(...candidates);
+}
 
 const SYSTEM = `You write cricket commentary. For each ball write ONE short sentence under 16 words.
 State only the bowler, batter and result given. Never mention shot type, direction, field, fielders,
 crowd, pitch, delivery style or emotions. A wide or no-ball extra goes to the team, not the batter.
 The batter hits and scores the runs; the bowler only bowls. Never write that a bowler hits or scores.
+Never describe a wicket as a dot ball or no run.
 Never use the words bowled, long, point or free.
 Reply as JSON: {"lines":[{"seq":1,"text":"..."}]}`;
 
-const INVENTED = /\b(leg|off side|cover|mid|square|point|fine|long|straight|fielders?|crowd|drives?|pulls?|cuts?|sweeps?|lofts?|edge[sd]?|bowled|caught|lbw|stumped|run out|yorker|bouncer|full toss|free)\b/i;
+const COMMENTARY_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    lines: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          seq: { type: "INTEGER" },
+          text: { type: "STRING" },
+        },
+        required: ["seq", "text"],
+      },
+    },
+  },
+  required: ["lines"],
+};
 
-// Reject invented details, and any number that is not in that ball's data
+const INVENTED =
+  /\b(leg|off side|cover|mid|square|point|fine|long|straight|fielders?|crowd|drives?|pulls?|cuts?|sweeps?|lofts?|edge[sd]?|bowled|caught|lbw|stumped|run out|yorker|bouncer|full toss|free)\b/i;
+
+const WICKET_DOT_RE = /\b(dot\s*ball|no\s*run|zero\s*runs?)\b/i;
+
+// Reject invented details, wicket-as-dot descriptions, and numbers not in that ball's data
 export function grounded(text: string, b: Facts) {
   const allowed = [b.runs, b.extraRuns, b.runs + b.extraRuns].map(String);
   const bowler = b.bowler.replace(/\./g, "\\.");
   const reversed = new RegExp(`${bowler}\\s+(hits|scores|smashes)`, "i");
+  if (b.wicket && WICKET_DOT_RE.test(text)) {
+    return false;
+  }
   return (
     text.length <= 160 &&
     !INVENTED.test(text) &&
@@ -61,15 +114,31 @@ export function parseCommentaryLines(
   allowedSeqs?: Set<number>
 ): { seq: number; text: string }[] | null {
   try {
-    const parsed = JSON.parse(content) as { lines?: unknown };
-    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.lines)) {
+    let parsed: unknown = JSON.parse(content);
+
+    // Defensively unwrap single-element array wrapping the expected object
+    if (Array.isArray(parsed)) {
+      if (parsed.length === 1 && parsed[0] && typeof parsed[0] === "object") {
+        parsed = parsed[0];
+      } else {
+        return null;
+      }
+    }
+
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      !("lines" in parsed) ||
+      !Array.isArray((parsed as { lines?: unknown }).lines)
+    ) {
       return null;
     }
 
+    const rawLines = (parsed as { lines: unknown[] }).lines;
     const seen = new Set<number>();
     const valid: { seq: number; text: string }[] = [];
 
-    for (const item of parsed.lines) {
+    for (const item of rawLines) {
       if (
         !item ||
         typeof item !== "object" ||
@@ -97,29 +166,41 @@ export function startCommentary(
   bus: EventEmitter,
   hasViewers: (matchId: string) => boolean
 ) {
-  const key = process.env.OPENROUTER_API_KEY?.trim();
-  const model = resolveOpenRouterModel(process.env.OPENROUTER_MODEL);
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+  const openRouterModel = resolveOpenRouterModel(process.env.OPENROUTER_MODEL);
 
-  if (!key) {
-    console.warn("OPENROUTER_API_KEY not set: template commentary only");
-    return;
-  }
+  const primaryGeminiModel =
+    process.env.GEMINI_COMMENTARY_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const fallbackGeminiModel =
+    process.env.GEMINI_COMMENTARY_FALLBACK_MODEL?.trim() ||
+    DEFAULT_GEMINI_FALLBACK_MODEL;
 
-  if (!isAllowedFreeModel(model)) {
+  const hasGemini = Boolean(geminiKey);
+  const hasOpenRouter =
+    Boolean(openRouterKey) && isAllowedFreeModel(openRouterModel);
+
+  if (!hasGemini && !hasOpenRouter) {
     console.warn(
-      `Invalid free OpenRouter model "${model}": template commentary only`
+      "Neither GEMINI_API_KEY nor valid OPENROUTER_API_KEY set: template commentary only"
     );
     return;
   }
 
+  const dailyLimit = resolveCommentaryDailyLimit();
   let queue: Ball[] = [];
+  let firstQueuedAt = 0;
   let busy = false;
   let nextAt = 0;
   let used = 0;
   let day = "";
 
   bus.on("ball", (b: Ball) => {
-    if (hasViewers(b.matchId)) queue = [...queue, b].slice(-BATCH * 2);
+    if (!hasViewers(b.matchId) || !isEligibleForAiCommentary(b)) return;
+    if (queue.length === 0) {
+      firstQueuedAt = Date.now();
+    }
+    queue = [...queue, b].slice(-BATCH * 2);
   });
 
   async function flush() {
@@ -128,85 +209,139 @@ export function startCommentary(
       day = today;
       used = 0;
     }
-    if (
-      busy ||
-      queue.length < BATCH ||
-      Date.now() < nextAt ||
-      used >= DAILY_LIMIT
-    ) {
+
+    const batchReady =
+      queue.length >= BATCH ||
+      (queue.length > 0 && Date.now() - firstQueuedAt >= MAX_BATCH_WAIT_MS);
+
+    if (busy || !batchReady || Date.now() < nextAt || used >= dailyLimit) {
       return;
     }
 
     const batch = queue.splice(0, BATCH);
+    firstQueuedAt = queue.length > 0 ? Date.now() : 0;
     const batchSeqs = new Set(batch.map((b) => b.seq));
     const flushStart = Date.now();
     busy = true;
-    used += 1;
     nextAt = Date.now() + GAP_MS;
 
-    try {
-      const result = await requestOpenRouter({
-        tag: "commentary",
-        model,
-        systemPrompt: SYSTEM,
-        userContent: JSON.stringify(
-          batch.map(({ seq, bowler, batter, runs, extra, extraRuns, wicket }) => ({
-            seq,
-            bowler,
-            batter,
-            runs,
-            extra,
-            extraRuns,
-            wicket,
-          }))
-        ),
-        maxTokens: 1000,
-        temperature: 0.2,
-        responseFormat: { type: "json_object" },
-        validateContent: (content) =>
-          parseCommentaryLines(content, batchSeqs) !== null,
-        maxAttempts: 2,
-        timeoutMs: 20_000,
-        totalBudgetMs: 40_000,
-      });
+    const payload = JSON.stringify(
+      batch.map(({ seq, bowler, batter, runs, extra, extraRuns, wicket }) => ({
+        seq,
+        bowler,
+        batter,
+        runs,
+        extra,
+        extraRuns,
+        wicket,
+      }))
+    );
 
-      if (!result.ok) {
-        console.warn("[commentary] Batch failed", {
-          batchSize: batch.length,
-          selectedModel: result.model,
-          reason: result.reason,
-          attempts: result.attempts,
-          durationMs: Date.now() - flushStart,
-          generatedLines: 0,
-          acceptedLines: 0,
-          rejectedLines: 0,
-          broadcastUpdates: 0,
+    let providerUsed: "gemini" | "openrouter" = hasGemini
+      ? "gemini"
+      : "openrouter";
+    let modelUsed = hasGemini ? primaryGeminiModel : openRouterModel;
+    let lines: { seq: number; text: string }[] | null = null;
+
+    try {
+      if (hasGemini) {
+        const models =
+          fallbackGeminiModel && fallbackGeminiModel !== primaryGeminiModel
+            ? [primaryGeminiModel, fallbackGeminiModel]
+            : [primaryGeminiModel];
+
+        for (const candidateModel of models) {
+          if (used >= dailyLimit) break;
+          used += 1;
+          modelUsed = candidateModel;
+
+          const res = await geminiGenerateContent({
+            model: candidateModel,
+            systemPrompt: SYSTEM,
+            userContent: payload,
+            temperature: 0.2,
+            maxOutputTokens: 1000,
+            responseSchema: COMMENTARY_RESPONSE_SCHEMA,
+            timeoutMs: GEMINI_TIMEOUT_MS,
+          });
+
+          if (!res.ok) {
+            if (res.reason === "rate_limited") {
+              const waitMs = Math.max(
+                RATE_LIMIT_COOLDOWN_MS,
+                res.retryAfterMs ?? RATE_LIMIT_COOLDOWN_MS
+              );
+              nextAt = Math.max(nextAt, Date.now() + waitMs);
+              break; // Do not immediately retry after HTTP 429
+            }
+            if (res.reason === "auth" || res.reason === "config") {
+              nextAt = Math.max(nextAt, Date.now() + AUTH_ERROR_COOLDOWN_MS);
+              break;
+            }
+            continue;
+          }
+
+          const parsed = parseCommentaryLines(res.text, batchSeqs);
+          if (parsed) {
+            lines = parsed;
+            break;
+          }
+        }
+      } else if (hasOpenRouter && used < dailyLimit) {
+        used += 1;
+        providerUsed = "openrouter";
+        modelUsed = openRouterModel;
+
+        const res = await requestOpenRouter({
+          tag: "commentary",
+          model: openRouterModel,
+          systemPrompt: SYSTEM,
+          userContent: payload,
+          maxTokens: 1000,
+          temperature: 0.2,
+          responseFormat: { type: "json_object" },
+          validateContent: (content) =>
+            parseCommentaryLines(content, batchSeqs) !== null,
+          maxAttempts: 1,
+          timeoutMs: GEMINI_TIMEOUT_MS,
         });
-        if (result.reason === "rate_limited") {
+
+        if (res.ok) {
+          lines = parseCommentaryLines(res.content, batchSeqs);
+          modelUsed = res.model;
+        } else if (res.reason === "rate_limited") {
           const waitMs = Math.max(
             RATE_LIMIT_COOLDOWN_MS,
-            (result.retryAfterSeconds ?? 60) * 1000
+            (res.retryAfterSeconds ?? 60) * 1000
           );
           nextAt = Math.max(nextAt, Date.now() + waitMs);
-        } else if (result.reason === "auth" || result.reason === "config") {
+        } else if (res.reason === "auth" || res.reason === "config") {
           nextAt = Math.max(nextAt, Date.now() + AUTH_ERROR_COOLDOWN_MS);
         }
+      }
+
+      const remainingBudget = Math.max(0, dailyLimit - used);
+
+      if (!lines) {
+        console.warn("[commentary]", {
+          provider: providerUsed,
+          model: modelUsed,
+          feature: "commentary",
+          durationMs: Date.now() - flushStart,
+          success: false,
+          acceptedLines: 0,
+          broadcastUpdates: 0,
+          remainingBudget,
+        });
         return;
       }
 
-      const lines = parseCommentaryLines(result.content, batchSeqs);
-      if (!lines) return;
-
       let acceptedLines = 0;
-      let rejectedLines = 0;
       let broadcastUpdates = 0;
 
       for (const line of lines) {
         const b = batch.find((x) => x.seq === line.seq);
-        if (!b || !grounded(line.text, b)) {
-          rejectedLines += 1;
-          continue;
-        }
+        if (!b || !grounded(line.text, b)) continue;
         acceptedLines += 1;
         await prisma.ball.update({
           where: { matchId_seq: { matchId: b.matchId, seq: b.seq } },
@@ -221,17 +356,26 @@ export function startCommentary(
         broadcastUpdates += 1;
       }
 
-      console.info("[commentary] Batch processed", {
-        batchSize: batch.length,
-        selectedModel: result.model,
+      console.info("[commentary]", {
+        provider: providerUsed,
+        model: modelUsed,
+        feature: "commentary",
         durationMs: Date.now() - flushStart,
-        generatedLines: lines.length,
+        success: true,
         acceptedLines,
-        rejectedLines,
         broadcastUpdates,
+        remainingBudget,
       });
     } catch (err) {
-      console.error("commentary failed", (err as Error).message);
+      console.error("[commentary]", {
+        provider: providerUsed,
+        model: modelUsed,
+        feature: "commentary",
+        durationMs: Date.now() - flushStart,
+        success: false,
+        error: err instanceof Error ? err.message : "Unknown error",
+        remainingBudget: Math.max(0, dailyLimit - used),
+      });
     } finally {
       busy = false;
     }
