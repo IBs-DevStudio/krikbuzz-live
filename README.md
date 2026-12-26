@@ -1,7 +1,9 @@
 # Krikbuzz Live
 
-A real-time cricket match centre with AI: ball-by-ball feed, WebSocket fan-out, predictions
-and "Ask the match", plus an installable PWA with offline scorecards and voice questions.
+A real-time cricket match centre featuring AI-powered ball-by-ball commentary,
+WebSocket-based live updates, over-by-over predictions, interactive match
+questions, voice input, offline PWA scorecards and wicket push notifications.
+
 Built for the India AI Open Round 2 challenge.
 
 - **Web app:** https://krikbuzz-live-1-v6f6.onrender.com/
@@ -18,6 +20,15 @@ The API runs on a free instance, so the first request after idle time can take a
 
 The installable PWA keeps working without a network. It shows the last saved scorecard with a
 "Last updated" timestamp and an offline banner, and live updates resume on reconnect.
+
+### Background Wicket Notifications
+
+<img src="docs/screenshots/Krikbuzz_Live_Wicket Notification.png"
+     alt="Krikbuzz Live background wicket notification showing dismissal and live score"
+     width="420" />
+
+A real wicket notification received while another browser tab was active,
+demonstrating background Web Push delivery from the deployed application.
 
 ## Test login
 
@@ -40,6 +51,7 @@ You can also sign up as a new fan. Admin credentials are not published.
 | M7 Product quality | Mobile-first UI with loading, empty and error states, glass-style tab bar |
 | PWA (bonus) | Done: installable, offline scorecard from cache, offline banner |
 | Voice in AI chat (bonus) | Done: speak a question, edit the text, then submit |
+| Wicket push notifications (bonus) | Done: opt-in Web Push notifications, background delivery and custom foreground wicket chime |
 | G1 Redis scaling, G2 innings summary, other bonuses | Not built |
 
 ## Voice "Ask the match"
@@ -51,6 +63,48 @@ You can also sign up as a new fan. Admin credentials are not published.
 - Typing always works, including on browsers without speech recognition.
 - No extra API key or app-managed speech service is needed.
 
+## Wicket Push Notifications
+
+Fans can receive real-time wicket alerts while following a match or
+browsing another website.
+
+### How it works
+
+- Logged-in fans enable Wicket Alerts from the Match Alerts panel.
+- The browser requests notification permission.
+- Push subscriptions are persisted in PostgreSQL using Prisma.
+- When a wicket falls, the backend sends a Web Push notification
+  using VAPID authentication.
+- A service worker handles incoming background notifications.
+- Notifications include the dismissed batter, bowler, batting team,
+  current score and overs.
+- Users can disable notifications at any time.
+- Expired subscriptions are automatically removed when push providers
+  return HTTP 404 or 410.
+
+### Notification behaviour
+
+| Application state | Behaviour |
+|---|---|
+| Match Centre focused and visible | Custom wicket chime |
+| Another browser tab active | Background system notification |
+| Match tab closed | Web Push delivery on supported platforms |
+| Alerts disabled | No subscribed wicket alerts |
+
+### Example notification
+
+> 🔴 **WICKET! • Krikbuzz Live**
+>
+> S. Kulkarni dismissed by C. Verma!
+>
+> Pune Panthers 31/1 (3.3 ov)
+
+Background notification delivery was verified on the deployed
+application using Google Chrome on Windows.
+
+The implementation uses server-triggered Web Push and does not require
+an active match WebSocket connection for background delivery.
+
 ## Build log
 
 | Day | Work |
@@ -58,7 +112,7 @@ You can also sign up as a new fan. Admin credentials are not published.
 | 22 Dec | API setup, auth, ball simulator, balls endpoint, deploy |
 | 23 Dec | WebSocket replay, 50-client test, scoreboard, predictions, leaderboard, web client |
 | 24 Dec | UI upgrades, match stats and squads, AI commentary, "Ask the match", fixes |
-| 25 Dec | PWA offline scorecard cache, voice input in AI chat, glass tab bar, redesigned prediction card with result feedback, README update |
+| 25 Dec | Offline PWA scorecards, voice input in AI chat, glass-style tab navigation, redesigned prediction cards, VAPID-based Web Push notifications, persistent browser subscriptions, custom wicket chime, production notification testing and documentation |
 
 ## Architecture
 
@@ -66,14 +120,25 @@ You can also sign up as a new fan. Admin credentials are not published.
 React web client ──HTTP──▶ Express API ──▶ Postgres (Neon)
   (PWA + service worker)  ◀──WS──── WebSocket hub ◀── Ball simulator (match "demo")
                                   Groq LLM ──▶ commentary, question classification
+  (service worker) ◀── Web Push (VAPID) ◀── wicket events
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, data flow and trade-offs.
 
-**Stack:** React, TypeScript, Vite, Node.js, Express, Prisma 6, Postgres, `ws`, JWT (HS256),
-Groq, Service worker (PWA), Web Speech API.
+## Technology Stack
 
-
+| Layer | Technologies |
+|---|---|
+| Frontend | React, TypeScript, Vite, CSS |
+| Backend | Node.js, Express, TypeScript |
+| Database | PostgreSQL (Neon), Prisma 6 |
+| Real-time communication | WebSockets (`ws`), sequenced event replay |
+| Authentication | JWT (HS256), role-based authorization |
+| Artificial intelligence | Groq API, grounded commentary, question classification |
+| Voice input | Browser Web Speech API |
+| Offline support | Progressive Web App, vite-plugin-pwa, Workbox, Service Worker |
+| Push notifications | Web Push API, VAPID, web-push, Notifications API |
+| Deployment | Render, Neon |
 
 ## Setup
 
@@ -98,6 +163,30 @@ npm run dev               # http://localhost:5173
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Seeded admin account |
 | `GROQ_API_KEY` | LLM access |
 | `GROQ_MODEL`, `AI_DAILY_LIMIT`, `PORT` | Optional |
+| `VAPID_PUBLIC_KEY` | Public application key for browser push subscriptions |
+| `VAPID_PRIVATE_KEY` | Private server-side signing key for Web Push |
+| `VAPID_SUBJECT` | Application contact URI, for example `mailto:developer@example.com` |
+
+### Generate VAPID keys
+
+Run the following command inside the server directory.
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Add the generated keys to `server/.env`.
+
+```env
+VAPID_PUBLIC_KEY=your_generated_public_key
+VAPID_PRIVATE_KEY=your_generated_private_key
+VAPID_SUBJECT=mailto:developer@example.com
+```
+
+Keep the private key exclusively on the server. Never commit real
+credentials to the repository.
+
+Push notifications require valid VAPID configuration.
 
 ## API
 
@@ -112,6 +201,11 @@ npm run dev               # http://localhost:5173
 | POST | `/api/matches/:id/predictions` | token |
 | POST | `/api/matches/:id/ask` | token, 5 per 30 s |
 | POST | `/api/matches/:id/simulate` | admin |
+| GET | `/api/push/public-key` | none |
+| POST | `/api/push/subscribe` | token |
+| POST | `/api/push/unsubscribe` | token |
+| POST | `/api/push/status` | token |
+| POST | `/api/push/test` | token, 1 per 10 s |
 | WS | `/ws?matchId=<id>&since=<seq>` | none |
 
 ## Walkthrough notes
@@ -128,6 +222,13 @@ These checks cannot catch every phrase.
 **Offline mode:** the service worker caches the app shell and the last successful match
 snapshot. When offline is detected, the cached scorecard replaces the live match interface
 with a banner and a "Last updated" time.
+
+**Wicket alerts:** the server processes wicket events and calculates
+the score from stored deliveries up to the wicket's sequence number.
+Notifications are sent to registered browser subscriptions using
+VAPID-authenticated Web Push. Outgoing requests are processed in
+batches of 20 to limit concurrent delivery requests. Expired
+subscriptions are removed automatically.
 
 **100,000 fans:** the single Node process breaks first, since it holds every socket. Next step:
 several WebSocket servers fed by Redis pub/sub, one running the simulator, plus caching.
@@ -148,6 +249,16 @@ several WebSocket servers fed by Redis pub/sub, one running the simulator, plus 
   and "Ask the match" need a connection.
 - Offline access needs at least one successful online visit and an activated service worker.
 - The web client's styles live in one large `styles.css` that still needs to be split by feature.
+- Wicket alerts require authentication, browser notification permission
+  and a supported browser.
+- Background delivery depends on browser and operating system support.
+- Custom wicket audio plays only when the Match Centre is focused
+  and visible. Background alerts use system notification sounds.
+- On iOS, Web Push requires a supported Home Screen web app.
+- Notification generation pauses when the free backend instance sleeps.
+- The current implementation sends notifications for each wicket
+  without a global notification cooldown.
+- Delivery with the browser completely exited is platform-dependent.
 
 ## Tests
 
@@ -160,8 +271,9 @@ cd server && node scripts/test-ws.mjs <API_URL>   # 50 clients and reconnect
 
 | Tool | Used for |
 |---|---|
-| Claude | Planning, backend code, debugging, guidance on the PWA, voice input, prediction UI and deployment |
-| Antigravity | Web UI and parts of the backend |
-| Groq API (in the product) | Commentary and classifying questions |
+| Claude | Planning, backend development, debugging, PWA guidance, voice input, prediction UI and deployment |
+| ChatGPT | Voice input, offline scorecard integration, Web Push notifications, VAPID configuration, service worker integration, debugging and documentation |
+| Antigravity | Web UI development and parts of the backend |
+| Groq API (in the product) | AI commentary and match question classification |
 
-I ran, tested and deployed the application.
+I integrated, tested and deployed the application.
