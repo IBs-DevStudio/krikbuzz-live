@@ -28,7 +28,7 @@ export function templateLine(b: Facts) {
   return `${who}: ${b.runs} ${b.runs === 1 ? "run" : "runs"}.`;
 }
 
-const BATCH = 8;
+const BATCH = 4;
 const GAP_MS = 7000; // stays under 10 requests a minute
 const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT ?? 90);
 const RATE_LIMIT_COOLDOWN_MS = 60_000;
@@ -139,6 +139,7 @@ export function startCommentary(
 
     const batch = queue.splice(0, BATCH);
     const batchSeqs = new Set(batch.map((b) => b.seq));
+    const flushStart = Date.now();
     busy = true;
     used += 1;
     nextAt = Date.now() + GAP_MS;
@@ -159,16 +160,28 @@ export function startCommentary(
             wicket,
           }))
         ),
-        maxTokens: 1500,
+        maxTokens: 1000,
         temperature: 0.2,
         responseFormat: { type: "json_object" },
         validateContent: (content) =>
           parseCommentaryLines(content, batchSeqs) !== null,
-        maxAttempts: 3,
-        timeoutMs: 8000,
+        maxAttempts: 2,
+        timeoutMs: 20_000,
+        totalBudgetMs: 40_000,
       });
 
       if (!result.ok) {
+        console.warn("[commentary] Batch failed", {
+          batchSize: batch.length,
+          selectedModel: result.model,
+          reason: result.reason,
+          attempts: result.attempts,
+          durationMs: Date.now() - flushStart,
+          generatedLines: 0,
+          acceptedLines: 0,
+          rejectedLines: 0,
+          broadcastUpdates: 0,
+        });
         if (result.reason === "rate_limited") {
           const waitMs = Math.max(
             RATE_LIMIT_COOLDOWN_MS,
@@ -184,9 +197,17 @@ export function startCommentary(
       const lines = parseCommentaryLines(result.content, batchSeqs);
       if (!lines) return;
 
+      let acceptedLines = 0;
+      let rejectedLines = 0;
+      let broadcastUpdates = 0;
+
       for (const line of lines) {
         const b = batch.find((x) => x.seq === line.seq);
-        if (!b || !grounded(line.text, b)) continue;
+        if (!b || !grounded(line.text, b)) {
+          rejectedLines += 1;
+          continue;
+        }
+        acceptedLines += 1;
         await prisma.ball.update({
           where: { matchId_seq: { matchId: b.matchId, seq: b.seq } },
           data: { commentary: line.text, commentarySource: "ai" },
@@ -197,7 +218,18 @@ export function startCommentary(
           commentary: line.text,
           commentarySource: "ai" as const,
         });
+        broadcastUpdates += 1;
       }
+
+      console.info("[commentary] Batch processed", {
+        batchSize: batch.length,
+        selectedModel: result.model,
+        durationMs: Date.now() - flushStart,
+        generatedLines: lines.length,
+        acceptedLines,
+        rejectedLines,
+        broadcastUpdates,
+      });
     } catch (err) {
       console.error("commentary failed", (err as Error).message);
     } finally {
