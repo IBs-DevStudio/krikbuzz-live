@@ -37,9 +37,12 @@ export function isEligibleForAiCommentary(b: Facts): boolean {
   return isLegal && b.extra === null && (b.runs === 4 || b.runs === 6);
 }
 
-const BATCH = 3;
-const MAX_BATCH_WAIT_MS = 5_000;
-const GAP_MS = 7000;
+const BATCH = 2;
+const MAX_BATCH_WAIT_MS = 1000;
+const GAP_MS = 4000;
+const POLL_MS = 250;
+const RPM_LIMIT = 15;
+const RPM_WINDOW_MS = 60_000;
 const DEFAULT_GEMINI_DAILY_LIMIT = 400;
 const RATE_LIMIT_COOLDOWN_MS = 60_000;
 const AUTH_ERROR_COOLDOWN_MS = 300_000;
@@ -199,27 +202,35 @@ export function startCommentary(
   }
 
   const dailyLimit = resolveCommentaryDailyLimit();
-  let queue: Ball[] = [];
+  let queue: { ball: Ball; enqueuedAt: number }[] = [];
   let firstQueuedAt = 0;
   let busy = false;
   let nextAt = 0;
   let cooldownUntil = 0;
   let used = 0;
   let day = "";
+  let requestTimestamps: number[] = [];
+
+  function hasRpmCapacity(now: number): boolean {
+    requestTimestamps = requestTimestamps.filter((ts) => now - ts < RPM_WINDOW_MS);
+    return requestTimestamps.length < RPM_LIMIT;
+  }
 
   bus.on("ball", (b: Ball) => {
     if (!hasViewers(b.matchId) || !isEligibleForAiCommentary(b)) return;
+    const now = Date.now();
     if (queue.length === 0) {
-      firstQueuedAt = Date.now();
+      firstQueuedAt = now;
     }
+    const entry = { ball: b, enqueuedAt: now };
     if (b.wicket) {
       // Prioritize wickets at the front of the queue and trigger immediate flush
-      queue = [b, ...queue].slice(0, BATCH * 2);
+      queue = [entry, ...queue].slice(0, BATCH * 2);
       queueMicrotask(() => {
         void flush();
       });
     } else {
-      queue = [...queue, b].slice(-BATCH * 2);
+      queue = [...queue, entry].slice(-BATCH * 2);
     }
   });
 
@@ -231,7 +242,7 @@ export function startCommentary(
     }
 
     const now = Date.now();
-    const hasWicket = queue.some((b) => b.wicket);
+    const hasWicket = queue.some((item) => item.ball.wicket);
     const batchReady =
       hasWicket ||
       queue.length >= BATCH ||
@@ -242,15 +253,26 @@ export function startCommentary(
       !batchReady ||
       now < cooldownUntil ||
       (!hasWicket && now < nextAt) ||
+      !hasRpmCapacity(now) ||
       used >= dailyLimit
     ) {
       return;
     }
 
-    const batch = queue.splice(0, BATCH);
-    firstQueuedAt = queue.length > 0 ? Date.now() : 0;
+    const batchEntries = queue.splice(0, BATCH);
+    firstQueuedAt = queue.length > 0 ? queue[0].enqueuedAt : 0;
+    const batch = batchEntries.map((item) => item.ball);
     const batchSeqs = new Set(batch.map((b) => b.seq));
     const flushStart = Date.now();
+    const queueWaitMs = Math.max(
+      0,
+      ...batchEntries.map((item) => flushStart - item.enqueuedAt)
+    );
+    const oldestCreatedAt = Math.min(
+      ...batch.map((b) => b.createdAt.getTime())
+    );
+    let geminiRequestDurationMs = 0;
+
     busy = true;
     nextAt = Date.now() + GAP_MS;
 
@@ -280,8 +302,10 @@ export function startCommentary(
             : [primaryGeminiModel];
 
         for (const candidateModel of models) {
-          if (used >= dailyLimit) break;
+          const reqNow = Date.now();
+          if (used >= dailyLimit || !hasRpmCapacity(reqNow)) break;
           used += 1;
+          requestTimestamps.push(reqNow);
           modelUsed = candidateModel;
 
           const res = await geminiGenerateContent({
@@ -293,6 +317,7 @@ export function startCommentary(
             responseSchema: COMMENTARY_RESPONSE_SCHEMA,
             timeoutMs: GEMINI_TIMEOUT_MS,
           });
+          geminiRequestDurationMs += res.durationMs;
 
           if (!res.ok) {
             if (res.reason === "rate_limited") {
@@ -319,11 +344,13 @@ export function startCommentary(
             break;
           }
         }
-      } else if (hasOpenRouter && used < dailyLimit) {
+      } else if (hasOpenRouter && used < dailyLimit && hasRpmCapacity(Date.now())) {
         used += 1;
+        requestTimestamps.push(Date.now());
         providerUsed = "openrouter";
         modelUsed = openRouterModel;
 
+        const reqStart = Date.now();
         const res = await requestOpenRouter({
           tag: "commentary",
           model: openRouterModel,
@@ -337,6 +364,7 @@ export function startCommentary(
           maxAttempts: 1,
           timeoutMs: GEMINI_TIMEOUT_MS,
         });
+        geminiRequestDurationMs += Date.now() - reqStart;
 
         if (res.ok) {
           lines = parseCommentaryLines(res.content, batchSeqs);
@@ -362,6 +390,9 @@ export function startCommentary(
           provider: providerUsed,
           model: modelUsed,
           feature: "commentary",
+          queueWaitMs,
+          requestDurationMs: geminiRequestDurationMs,
+          totalLatencyMs: Date.now() - oldestCreatedAt,
           durationMs: Date.now() - flushStart,
           success: false,
           acceptedLines: 0,
@@ -395,6 +426,9 @@ export function startCommentary(
         provider: providerUsed,
         model: modelUsed,
         feature: "commentary",
+        queueWaitMs,
+        requestDurationMs: geminiRequestDurationMs,
+        totalLatencyMs: Date.now() - oldestCreatedAt,
         durationMs: Date.now() - flushStart,
         success: true,
         acceptedLines,
@@ -416,5 +450,5 @@ export function startCommentary(
     }
   }
 
-  setInterval(flush, 2000);
+  setInterval(flush, POLL_MS);
 }

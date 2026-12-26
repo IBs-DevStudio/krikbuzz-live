@@ -27,11 +27,17 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
   const [collapsedOvers, setCollapsedOvers] = useState<Record<string, boolean>>({});
   const [showJumpBtn, setShowJumpBtn] = useState(false);
   const [justEnhancedSeqs, setJustEnhancedSeqs] = useState<Set<number>>(new Set());
+  const [pendingAiDelivery, setPendingAiDelivery] = useState<{
+    seq: number;
+    round: number;
+    innings: number;
+  } | null>(null);
   const feedTopRef = useRef<HTMLDivElement | null>(null);
   const prevLatestRef = useRef<number | null>(latestBallSeq);
   const prevSourceMapRef = useRef<Map<number, "template" | "ai">>(new Map());
   const initializedSourcesRef = useRef(false);
   const enhanceTimersRef = useRef<number[]>([]);
+  const pendingTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
@@ -39,6 +45,10 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
         window.clearTimeout(id);
       }
       enhanceTimersRef.current = [];
+      if (pendingTimerRef.current !== null) {
+        window.clearTimeout(pendingTimerRef.current);
+        pendingTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -56,15 +66,52 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
       return;
     }
 
+    const latest = balls[balls.length - 1];
     const newlyEnhanced: number[] = [];
+    let newPendingEligible: { seq: number; round: number; innings: number } | null = null;
+
     for (const b of balls) {
       const nextSource: "template" | "ai" =
         b.commentarySource === "ai" ? "ai" : "template";
       const prevSource = prevSourceMapRef.current.get(b.seq);
-      if (prevSource === "template" && nextSource === "ai") {
+      if (prevSource === undefined) {
+        const isEligible =
+          b.wicket || (b.legal && b.extra === null && (b.runs === 4 || b.runs === 6));
+        if (
+          isEligible &&
+          nextSource !== "ai" &&
+          b.round === latest.round &&
+          b.innings === latest.innings
+        ) {
+          newPendingEligible = { seq: b.seq, round: b.round, innings: b.innings };
+        }
+      } else if (prevSource === "template" && nextSource === "ai") {
         newlyEnhanced.push(b.seq);
       }
       prevSourceMapRef.current.set(b.seq, nextSource);
+    }
+
+    if (newPendingEligible) {
+      setPendingAiDelivery(newPendingEligible);
+      if (pendingTimerRef.current !== null) {
+        window.clearTimeout(pendingTimerRef.current);
+      }
+      pendingTimerRef.current = window.setTimeout(() => {
+        setPendingAiDelivery(null);
+        pendingTimerRef.current = null;
+      }, 15_000);
+    } else if (pendingAiDelivery) {
+      const tracked = balls.find((b) => b.seq === pendingAiDelivery.seq);
+      const roundChanged =
+        pendingAiDelivery.round !== latest.round ||
+        pendingAiDelivery.innings !== latest.innings;
+      if (roundChanged || tracked?.commentarySource === "ai") {
+        setPendingAiDelivery(null);
+        if (pendingTimerRef.current !== null) {
+          window.clearTimeout(pendingTimerRef.current);
+          pendingTimerRef.current = null;
+        }
+      }
     }
 
     if (newlyEnhanced.length > 0) {
@@ -89,15 +136,30 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
     [balls],
   );
 
+  const latestBallInFeed = balls.length > 0 ? balls[balls.length - 1] : null;
+  const currentRound = latestBallInFeed?.round;
+  const currentInnings = latestBallInFeed?.innings;
+
   const latestAiBall = useMemo(() => {
+    if (currentRound === undefined || currentInnings === undefined) return null;
     for (let i = balls.length - 1; i >= 0; i--) {
       const b = balls[i];
-      if (b.commentarySource === "ai" && b.commentary?.trim()) {
+      if (
+        b.round === currentRound &&
+        b.innings === currentInnings &&
+        b.commentarySource === "ai" &&
+        b.commentary?.trim()
+      ) {
         return b;
       }
     }
     return null;
-  }, [balls]);
+  }, [balls, currentRound, currentInnings]);
+
+  const showPendingAi =
+    pendingAiDelivery !== null &&
+    pendingAiDelivery.round === currentRound &&
+    pendingAiDelivery.innings === currentInnings;
 
   useEffect(() => {
     const onScroll = () => {
@@ -222,7 +284,7 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
         </div>
       )}
 
-      {latestAiBall && (
+      {(latestAiBall || showPendingAi) && (
         <div
           className="latest-ai-strip"
           role="region"
@@ -231,13 +293,24 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
           <div className="latest-ai-strip-head">
             <span className="latest-ai-strip-badge">
               <AskSparkleIcon size={12} />
-              <span>Latest AI</span>
+              <span>AI Spotlight</span>
             </span>
-            <span className="latest-ai-strip-meta">
-              {latestAiBall.over}.{latestAiBall.ball} · Inn {latestAiBall.innings}
-            </span>
+            {showPendingAi ? (
+              <span className="latest-ai-pending" role="status">
+                <span className="latest-ai-sparkle-pulse" aria-hidden="true">
+                  <AskSparkleIcon size={11} />
+                </span>
+                <span>Generating commentary...</span>
+              </span>
+            ) : latestAiBall ? (
+              <span className="latest-ai-strip-meta">
+                {latestAiBall.over}.{latestAiBall.ball} · Inn {latestAiBall.innings}
+              </span>
+            ) : null}
           </div>
-          <p className="latest-ai-strip-text">{latestAiBall.commentary}</p>
+          {latestAiBall && (
+            <p className="latest-ai-strip-text">{latestAiBall.commentary}</p>
+          )}
         </div>
       )}
 
