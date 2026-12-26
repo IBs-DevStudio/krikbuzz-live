@@ -6,16 +6,19 @@
 React web client ──HTTP──▶ Express API ──▶ Postgres (Neon)
   (PWA + service worker)  ◀──WS──── WebSocket hub ◀── Ball simulator (match "demo")
                                   Groq LLM ──▶ commentary, question classification
+  (service worker) ◀── Web Push (VAPID) ◀── Express API (on each wicket)
 ```
 
 - **Client:** React + Vite PWA. Caches the app shell and the last scorecard for offline use. Voice questions use the browser's Web Speech API.
 - **API:** Express with JWT auth (roles `fan` and `admin`), rate limiting and Prisma.
 - **Realtime:** a WebSocket hub per match. Clients reconnect with their last `seq`.
 - **AI:** Groq classifies questions and writes commentary. Code computes every number.
+- **Push:** the service worker receives Web Push messages and shows wicket notifications, even when the match tab is in the background. A custom chime plays only when the Match Centre is focused.
+- **Alerts API:** `/api/push/*` endpoints store and remove browser push subscriptions. Sending uses the `web-push` library with VAPID keys.
 
 ## Data model
 
-Four Prisma models on Postgres (Neon).
+Five Prisma models on Postgres (Neon).
 
 ### User
 
@@ -39,7 +42,7 @@ Four Prisma models on Postgres (Neon).
 
 ### Ball
 
-One row per delivery. This is the source of truth for the scoreboard, stats and "Ask the match".
+One row per delivery. This is the source of truth for the scoreboard, stats, "Ask the match" and wicket alerts.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -76,12 +79,29 @@ One pick per user for each over.
 - `@@unique([userId, matchId, round, innings, over])` allows one prediction per user per over.
 - Points are not stored. They are calculated from the over's actual runs when the over completes: exact bucket 10 points, adjacent 3, otherwise 0.
 
+### PushSubscription
+
+One row per browser that enabled Wicket Alerts.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | Int, autoincrement | primary key |
+| userId | Int | the logged-in user who enabled alerts, indexed |
+| endpoint | String | push service URL, unique per browser |
+| p256dh, auth | String | browser keys used to encrypt the payload |
+| createdAt, updatedAt | DateTime | `updatedAt` is refreshed automatically |
+
+- `endpoint` is unique, so subscribing twice from the same browser does not create duplicates.
+- `@@index([userId])` makes it fast to find a user's subscriptions.
+- Rows are deleted when the user disables alerts, or when the push service answers 404 or 410 (subscription expired).
+
 ### Relations
 
 ```
-Match 1 ──── * Ball          (foreign key Ball.matchId, enforced)
-User  1 ──── * Prediction    (by userId, not a database foreign key)
-Match 1 ──── * Prediction    (by matchId, not a database foreign key)
+Match 1 ──── * Ball              (foreign key Ball.matchId, enforced)
+User  1 ──── * Prediction        (by userId, not a database foreign key)
+Match 1 ──── * Prediction        (by matchId, not a database foreign key)
+User  1 ──── * PushSubscription  (by userId, not a database foreign key)
 ```
 
 ## Data flow
@@ -91,6 +111,7 @@ Match 1 ──── * Prediction    (by matchId, not a database foreign key)
 3. **Predictions.** A fan locks in a bucket before the over starts. When the over completes, the leaderboard scores each pick against the actual runs.
 4. **Ask the match.** The model only picks the question type. Code calculates the answer from stored balls and refuses unsupported questions.
 5. **Commentary.** Each ball gets a template line immediately. AI lines are written in batches only while someone is watching, within the daily quota.
+6. **Wicket alerts.** When a wicket ball is stored, the server calculates the score and overs from stored balls up to that `seq`, loads all push subscriptions, and sends a VAPID-signed Web Push in batches of 20. The service worker shows the notification. Subscriptions that return 404 or 410 are removed.
 
 ## Trade-offs
 
@@ -102,7 +123,11 @@ Match 1 ──── * Prediction    (by matchId, not a database foreign key)
 | Code computes stats, the LLM only classifies | No invented numbers | Fewer question types are supported |
 | Template commentary first, AI lines batched | Controls cost and latency | Early lines are plainer |
 | Points computed at read time, not stored | One source of truth, no rescoring jobs | Leaderboard queries do more work as data grows |
-| `Prediction` has no foreign keys to `User` or `Match` | Simpler schema and faster writes | The database does not stop orphaned rows. The API validates ids instead. |
+| `Prediction` and `PushSubscription` have no foreign keys to `User` or `Match` | Simpler schema and faster writes | The database does not stop orphaned rows. The API validates ids instead. |
 | `role` is a plain String, not an enum | Easy to change | A typo in the value is not caught by the database. The server checks it. |
 | In-memory rate limits and AI counters | No extra infrastructure | Reset on restart and not shared across instances |
 | Free Render instance | No cost | Cold start of about a minute after idle time |
+| Web Push with VAPID instead of notifying over the WebSocket | Alerts arrive when the tab is in the background or closed | Needs VAPID keys, subscription storage, and browser or OS support. iOS needs a Home Screen app. |
+| Send pushes in batches of 20 | Limits concurrent outgoing requests | Large audiences take longer to reach |
+| No global cooldown on wicket alerts | Every wicket is announced | Several wickets in quick succession send several notifications |
+| Subscriptions stored in Postgres | Survive server restarts | A table to clean up as subscriptions expire |
