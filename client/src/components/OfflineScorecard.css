@@ -75,7 +75,7 @@
       rgba(28, 16, 76, 0.9),
       rgba(35, 20, 88, 0.72)
     ),
-    url("/stadium.webp") center / cover;
+    url("/stadium2.png") center / cover;
 
   box-shadow: 0 8px 25px rgba(37, 22, 95, 0.15);
 }

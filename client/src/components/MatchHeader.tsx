@@ -19,6 +19,7 @@ type MatchHeaderProps = {
   mobileScoreSubTab?: "stats" | "squads";
   onMobileScoreSubTabChange?: (sub: "stats" | "squads") => void;
   showTabs: boolean;
+  chatUnreadCount?: number;
   user: AuthUser | null;
   onOpenAuth: () => void;
   onGoHome?: () => void;
@@ -105,6 +106,7 @@ export function MatchHeader({
   mobileScoreSubTab: _mobileScoreSubTab = "stats",
   onMobileScoreSubTabChange,
   showTabs,
+  chatUnreadCount = 0,
   user: _user,
   onOpenAuth: _onOpenAuth,
   onGoHome,
@@ -178,7 +180,7 @@ export function MatchHeader({
           ? "score-card-flash-four"
           : "";
 
-  const handleBottomNav = (target: "stats" | "squads" | "feed" | "predict" | "ask") => {
+  const handleBottomNav = (target: "stats" | "squads" | "feed" | "predict" | "ask" | "chat") => {
     if (target === "stats") {
       onMobileScoreSubTabChange?.("stats");
       onTabChange("scorecard");
@@ -430,7 +432,9 @@ export function MatchHeader({
                     ? 1
                     : activeTab === "predict"
                       ? 2
-                      : 3,
+                      : activeTab === "ask"
+                        ? 3
+                        : 4,
             } as React.CSSProperties
           }
         >
@@ -483,6 +487,25 @@ export function MatchHeader({
           >
             <AskSparkleIcon size={16} />
             <span>Ask AI</span>
+          </button>
+          <button
+            type="button"
+            className={`mb-btn ${activeTab === "chat" ? "is-active" : ""}`}
+            onClick={() => handleBottomNav("chat")}
+            aria-current={activeTab === "chat" ? "page" : undefined}
+          >
+            <span className="mb-icon-wrap">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4c0-1.1.9-2 2-2h8a2 2 0 0 1 2 2v5Z" />
+                <path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1" />
+              </svg>
+              {chatUnreadCount > 0 && (
+                <span className="chat-unread-badge chat-unread-badge--mobile" aria-label={`${chatUnreadCount} unread messages`}>
+                  {chatUnreadCount > 99 ? "99+" : chatUnreadCount}
+                </span>
+              )}
+            </span>
+            <span>Chat</span>
           </button>
         </nav>
       )}

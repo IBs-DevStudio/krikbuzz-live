@@ -59,7 +59,12 @@ export type LeaderboardEntry = {
 
 export type ConnectionStatus = "connecting" | "live" | "reconnecting";
 
-export type TabId = "feed" | "scorecard" | "predict" | "ask";
+export type TabId =
+  | "feed"
+  | "scorecard"
+  | "predict"
+  | "ask"
+  | "chat";
 
 export type FlashEvent = {
   id: number;
@@ -67,3 +72,25 @@ export type FlashEvent = {
   label: string;
   detail: string;
 };
+
+export type ChatMessage = {
+  id: number;
+  userId: number;
+  userName: string;
+  text: string;
+  createdAt: string;
+};
+
+export type ChatEvent =
+  | {
+      type: "chat";
+      message: ChatMessage;
+    }
+  | {
+      type: "chat_removed";
+      id: number;
+    };
+
+export type ChatListener = (
+  event: ChatEvent
+) => void;

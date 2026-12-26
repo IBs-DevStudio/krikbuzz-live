@@ -18,6 +18,15 @@ export function hasViewers(matchId: string): boolean {
   return (rooms.get(matchId)?.size ?? 0) > 0;
 }
 
+export function broadcast(matchId: string, payload: unknown) {
+  const data = JSON.stringify(payload);
+  for (const c of rooms.get(matchId) ?? []) {
+    if (c.ws.readyState === WebSocket.OPEN && c.ws.bufferedAmount <= 1_000_000) {
+      c.ws.send(data);
+    }
+  }
+}
+
 function send(c: Client, seq: number, msg: string) {
   if (seq <= c.lastSeq || c.ws.readyState !== WebSocket.OPEN) return; // no duplicates
   if (c.ws.bufferedAmount > 1_000_000) return c.ws.terminate(); // too slow: reconnect and replay
@@ -41,14 +50,7 @@ export function attachHub(server: Server) {
   bus.on(
     "commentary",
     ({ matchId, seq, commentary }: { matchId: string; seq: number; commentary: string }) => {
-      const room = rooms.get(matchId);
-      if (!room) return;
-      const msg = JSON.stringify({ type: "commentary", seq, commentary });
-      for (const c of room) {
-        if (c.ws.readyState === WebSocket.OPEN && c.ws.bufferedAmount <= 1_000_000) {
-          c.ws.send(msg);
-        }
-      }
+      broadcast(matchId, { type: "commentary", seq, commentary });
     },
   );
 

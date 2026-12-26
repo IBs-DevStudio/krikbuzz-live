@@ -1,13 +1,14 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, login, signup } from "../lib/api";
-import { getInitials } from "../lib/cricket";
-import { BrandEmblem } from "./CricketGraphics";
 import type { AuthResponse, AuthUser } from "../types";
+import { AccountModal } from "./AccountModal";
+import { BrandEmblem } from "./CricketGraphics";
 
 type AuthModalProps = {
   open: boolean;
   initialMode?: "login" | "signup";
   user: AuthUser | null;
+  token?: string | null;
   onClose: () => void;
   onAuthenticated: (auth: AuthResponse) => void;
   onLogout: () => void;
@@ -17,6 +18,7 @@ export function AuthModal({
   open,
   initialMode = "login",
   user,
+  token = null,
   onClose,
   onAuthenticated,
   onLogout,
@@ -153,61 +155,47 @@ export function AuthModal({
     >
       <div
         ref={dialogRef}
-        className="modal-card"
+        className={`modal-card ${user ? "modal-card--account" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-dialog-title"
       >
-        <div className="auth-header-strip">
-          <div className="auth-sheet-handle" aria-hidden="true" />
-          <div className="auth-header-top">
-            <div className="auth-header-brand">
-              <BrandEmblem />
-              <span className="auth-header-brand-name">Krikbuzz</span>
-            </div>
-            <button
-              ref={closeBtnRef}
-              type="button"
-              className="modal-close modal-close--light"
-              onClick={onClose}
-              aria-label="Close dialog"
-            >
-              ✕
-            </button>
-          </div>
-          <h2 id="auth-dialog-title" className="modal-title modal-title--light">
-            {user ? "Signed in" : mode === "login" ? "Log in" : "Create account"}
-          </h2>
-          <p className="auth-header-sub">
-            Log in to predict overs and ask about the match
-          </p>
-        </div>
-
-        <div className="auth-modal-body">
-          {user ? (
-            <div className="signed-in-body">
-              <div className="signed-in-row">
-                <div className="signed-in-avatar" aria-hidden="true">
-                  {getInitials(user.name)}
+        {user ? (
+          <AccountModal
+            user={user}
+            token={token}
+            closeBtnRef={closeBtnRef}
+            onClose={onClose}
+            onLogout={onLogout}
+          />
+        ) : (
+          <>
+            <div className="auth-header-strip">
+              <div className="auth-sheet-handle" aria-hidden="true" />
+              <div className="auth-header-top">
+                <div className="auth-header-brand">
+                  <BrandEmblem />
+                  <span className="auth-header-brand-name">Krikbuzz</span>
                 </div>
-                <div>
-                  <div className="signed-in-name">{user.name}</div>
-                  <div className="signed-in-email">{user.email}</div>
-                </div>
+                <button
+                  ref={closeBtnRef}
+                  type="button"
+                  className="modal-close modal-close--light"
+                  onClick={onClose}
+                  aria-label="Close dialog"
+                >
+                  ✕
+                </button>
               </div>
-              <button
-                type="button"
-                className="btn-outline btn-full"
-                onClick={() => {
-                  onLogout();
-                  onClose();
-                }}
-              >
-                Log out
-              </button>
+              <h2 id="auth-dialog-title" className="modal-title modal-title--light">
+                {mode === "login" ? "Log in" : "Create account"}
+              </h2>
+              <p className="auth-header-sub">
+                Log in to predict overs and ask about the match
+              </p>
             </div>
-          ) : (
-            <>
+
+            <div className="auth-modal-body">
               <div className="auth-switch" role="tablist" aria-label="Authentication mode">
                 <button
                   type="button"
@@ -327,9 +315,9 @@ export function AuthModal({
                   </span>
                 </button>
               </form>
-            </>
-          )}
-        </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

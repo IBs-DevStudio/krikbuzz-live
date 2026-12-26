@@ -9,6 +9,8 @@ import {
 } from "../lib/cricket";
 import type {
   BallEvent,
+  ChatEvent,
+  ChatListener,
   ConnectionStatus,
   FlashEvent,
   MatchState,
@@ -44,6 +46,8 @@ type UseMatchLiveResult = {
   announcement: string;
   completedOverCount: number;
   initialReplaySeq: number;
+  subscribeChat: (listener: ChatListener) => () => void;
+  chatReconnectKey: number;
 };
 
 function makeScoreFromState(state: MatchState): LiveScore {
@@ -118,6 +122,15 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
   const flashTimerRef = useRef<number | null>(null);
   const flashIdRef = useRef(0);
   const hasConnectedOnceRef = useRef(false);
+  const chatListeners = useRef(new Set<ChatListener>());
+  const [chatReconnectKey, setChatReconnectKey] = useState(0);
+
+  const subscribeChat = useCallback((listener: ChatListener) => {
+    chatListeners.current.add(listener);
+    return () => {
+      chatListeners.current.delete(listener);
+    };
+  }, []);
 
   const retry = useCallback(() => {
     setReloadKey((k) => k + 1);
@@ -246,6 +259,9 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
           return;
         }
         attempt = 0;
+        if (hasConnectedOnceRef.current) {
+          setChatReconnectKey((previous) => previous + 1);
+        }
         hasConnectedOnceRef.current = true;
         setStatus("live");
       };
@@ -255,11 +271,24 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
         try {
           const parsed = JSON.parse(String(event.data)) as
             | BallEvent
+            | ChatEvent
             | { type: "commentary"; seq: number; commentary: string };
-          if (parsed && parsed.type === "ball") {
+
+          if (!parsed) return;
+
+          if (parsed.type === "chat" || parsed.type === "chat_removed") {
+            chatListeners.current.forEach((listener) => {
+              listener(parsed);
+            });
+            return;
+          }
+
+          if (parsed.type === "ball") {
             handleBall(parsed);
-          } else if (
-            parsed &&
+            return;
+          }
+
+          if (
             parsed.type === "commentary" &&
             typeof parsed.seq === "number" &&
             typeof parsed.commentary === "string"
@@ -370,5 +399,7 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
     announcement,
     completedOverCount,
     initialReplaySeq,
+    subscribeChat,
+    chatReconnectKey,
   };
 }
