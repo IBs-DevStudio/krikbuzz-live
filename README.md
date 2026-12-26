@@ -23,7 +23,7 @@ The installable PWA keeps working without a network. It shows the last saved sco
 
 ### Background Wicket Notifications
 
-<img src="docs/screenshots/Krikbuzz_Live_Wicket Notification.png"
+<img src="docs/screenshots/chrome_wicket-notification.png"
      alt="Krikbuzz Live background wicket notification showing dismissal and live score"
      width="420" />
 
