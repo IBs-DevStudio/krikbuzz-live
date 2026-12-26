@@ -37,8 +37,8 @@ export function isEligibleForAiCommentary(b: Facts): boolean {
   return isLegal && b.extra === null && (b.runs === 4 || b.runs === 6);
 }
 
-const BATCH = 4;
-const MAX_BATCH_WAIT_MS = 30_000;
+const BATCH = 3;
+const MAX_BATCH_WAIT_MS = 5_000;
 const GAP_MS = 7000;
 const DEFAULT_GEMINI_DAILY_LIMIT = 400;
 const RATE_LIMIT_COOLDOWN_MS = 60_000;
@@ -49,17 +49,17 @@ const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-3.1-flash-lite";
 
 export function resolveCommentaryDailyLimit(): number {
-  const candidates = [DEFAULT_GEMINI_DAILY_LIMIT];
-  for (const raw of [
-    process.env.GEMINI_COMMENTARY_DAILY_LIMIT,
-    process.env.AI_DAILY_LIMIT,
-  ]) {
-    const parsed = Number(raw);
-    if (Number.isFinite(parsed) && parsed > 0) {
-      candidates.push(Math.floor(parsed));
-    }
+  const geminiEnv = Number(process.env.GEMINI_COMMENTARY_DAILY_LIMIT);
+  if (Number.isFinite(geminiEnv) && geminiEnv > 0) {
+    return Math.min(DEFAULT_GEMINI_DAILY_LIMIT, Math.floor(geminiEnv));
   }
-  return Math.min(...candidates);
+
+  const aiEnv = Number(process.env.AI_DAILY_LIMIT);
+  if (Number.isFinite(aiEnv) && aiEnv > 0) {
+    return Math.min(DEFAULT_GEMINI_DAILY_LIMIT, Math.floor(aiEnv));
+  }
+
+  return DEFAULT_GEMINI_DAILY_LIMIT;
 }
 
 const SYSTEM = `You write cricket commentary. For each ball write ONE short sentence under 16 words.
@@ -192,6 +192,7 @@ export function startCommentary(
   let firstQueuedAt = 0;
   let busy = false;
   let nextAt = 0;
+  let cooldownUntil = 0;
   let used = 0;
   let day = "";
 
@@ -200,7 +201,15 @@ export function startCommentary(
     if (queue.length === 0) {
       firstQueuedAt = Date.now();
     }
-    queue = [...queue, b].slice(-BATCH * 2);
+    if (b.wicket) {
+      // Prioritize wickets at the front of the queue and trigger immediate flush
+      queue = [b, ...queue].slice(0, BATCH * 2);
+      queueMicrotask(() => {
+        void flush();
+      });
+    } else {
+      queue = [...queue, b].slice(-BATCH * 2);
+    }
   });
 
   async function flush() {
@@ -210,11 +219,20 @@ export function startCommentary(
       used = 0;
     }
 
+    const now = Date.now();
+    const hasWicket = queue.some((b) => b.wicket);
     const batchReady =
+      hasWicket ||
       queue.length >= BATCH ||
-      (queue.length > 0 && Date.now() - firstQueuedAt >= MAX_BATCH_WAIT_MS);
+      (queue.length > 0 && now - firstQueuedAt >= MAX_BATCH_WAIT_MS);
 
-    if (busy || !batchReady || Date.now() < nextAt || used >= dailyLimit) {
+    if (
+      busy ||
+      !batchReady ||
+      now < cooldownUntil ||
+      (!hasWicket && now < nextAt) ||
+      used >= dailyLimit
+    ) {
       return;
     }
 
@@ -271,11 +289,14 @@ export function startCommentary(
                 RATE_LIMIT_COOLDOWN_MS,
                 res.retryAfterMs ?? RATE_LIMIT_COOLDOWN_MS
               );
-              nextAt = Math.max(nextAt, Date.now() + waitMs);
+              cooldownUntil = Math.max(cooldownUntil, Date.now() + waitMs);
               break; // Do not immediately retry after HTTP 429
             }
             if (res.reason === "auth" || res.reason === "config") {
-              nextAt = Math.max(nextAt, Date.now() + AUTH_ERROR_COOLDOWN_MS);
+              cooldownUntil = Math.max(
+                cooldownUntil,
+                Date.now() + AUTH_ERROR_COOLDOWN_MS
+              );
               break;
             }
             continue;
@@ -314,9 +335,12 @@ export function startCommentary(
             RATE_LIMIT_COOLDOWN_MS,
             (res.retryAfterSeconds ?? 60) * 1000
           );
-          nextAt = Math.max(nextAt, Date.now() + waitMs);
+          cooldownUntil = Math.max(cooldownUntil, Date.now() + waitMs);
         } else if (res.reason === "auth" || res.reason === "config") {
-          nextAt = Math.max(nextAt, Date.now() + AUTH_ERROR_COOLDOWN_MS);
+          cooldownUntil = Math.max(
+            cooldownUntil,
+            Date.now() + AUTH_ERROR_COOLDOWN_MS
+          );
         }
       }
 

@@ -117,6 +117,9 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
   const [completedOverCount, setCompletedOverCount] = useState(0);
 
   const ballMapRef = useRef<Map<number, BallEvent>>(new Map());
+  const pendingCommentaryRef = useRef<
+    Map<number, { commentary: string; commentarySource: "template" | "ai" }>
+  >(new Map());
   const lastSeqRef = useRef(0);
   const baselineSeqRef = useRef(0);
   const flashTimerRef = useRef<number | null>(null);
@@ -144,6 +147,7 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
 
     const controller = new AbortController();
     ballMapRef.current = new Map();
+    pendingCommentaryRef.current = new Map();
     hasConnectedOnceRef.current = false;
 
     setLoading(true);
@@ -199,9 +203,39 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
 
     const handleBall = (raw: BallEvent) => {
       if (typeof raw?.seq !== "number") return;
-      if (ballMapRef.current.has(raw.seq)) return;
 
-      ballMapRef.current.set(raw.seq, raw);
+      const existing = ballMapRef.current.get(raw.seq);
+      if (existing) {
+        // Never allow a stale template snapshot to overwrite genuine AI commentary
+        if (
+          existing.commentarySource !== "ai" &&
+          raw.commentarySource === "ai" &&
+          raw.commentary
+        ) {
+          ballMapRef.current.set(raw.seq, {
+            ...existing,
+            commentary: raw.commentary,
+            commentarySource: "ai",
+          });
+          setBalls([...ballMapRef.current.values()].sort((a, b) => a.seq - b.seq));
+        }
+        return;
+      }
+
+      const pending = pendingCommentaryRef.current.get(raw.seq);
+      const merged: BallEvent =
+        pending && raw.commentarySource !== "ai"
+          ? {
+              ...raw,
+              commentary: pending.commentary,
+              commentarySource: pending.commentarySource,
+            }
+          : raw;
+      if (pending) {
+        pendingCommentaryRef.current.delete(raw.seq);
+      }
+
+      ballMapRef.current.set(raw.seq, merged);
       if (ballMapRef.current.size > MAX_STORED_BALLS) {
         const oldestKey = Math.min(...ballMapRef.current.keys());
         ballMapRef.current.delete(oldestKey);
@@ -240,7 +274,17 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
       commentarySource: "template" | "ai" = "ai",
     ) => {
       const existing = ballMapRef.current.get(seq);
-      if (!existing) return;
+      if (!existing) {
+        const prevPending = pendingCommentaryRef.current.get(seq);
+        if (prevPending?.commentarySource === "ai" && commentarySource !== "ai") {
+          return;
+        }
+        pendingCommentaryRef.current.set(seq, { commentary, commentarySource });
+        return;
+      }
+      if (existing.commentarySource === "ai" && commentarySource !== "ai") {
+        return;
+      }
       ballMapRef.current.set(seq, {
         ...existing,
         commentary,
@@ -282,6 +326,7 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
             | ChatEvent
             | {
                 type: "commentary";
+                matchId?: string;
                 seq: number;
                 commentary: string;
                 commentarySource?: "template" | "ai";
@@ -306,6 +351,7 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
             typeof parsed.seq === "number" &&
             typeof parsed.commentary === "string"
           ) {
+            if (parsed.matchId && parsed.matchId !== matchId) return;
             handleCommentary(
               parsed.seq,
               parsed.commentary,

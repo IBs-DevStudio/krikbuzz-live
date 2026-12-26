@@ -89,6 +89,16 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
     [balls],
   );
 
+  const latestAiBall = useMemo(() => {
+    for (let i = balls.length - 1; i >= 0; i--) {
+      const b = balls[i];
+      if (b.commentarySource === "ai" && b.commentary?.trim()) {
+        return b;
+      }
+    }
+    return null;
+  }, [balls]);
+
   useEffect(() => {
     const onScroll = () => {
       if (!feedTopRef.current) return;
@@ -209,6 +219,25 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
               {balls.length} {balls.length === 1 ? "ball" : "balls"}
             </span>
           </div>
+        </div>
+      )}
+
+      {latestAiBall && (
+        <div
+          className="latest-ai-strip"
+          role="region"
+          aria-label="Latest AI commentary"
+        >
+          <div className="latest-ai-strip-head">
+            <span className="latest-ai-strip-badge">
+              <AskSparkleIcon size={12} />
+              <span>Latest AI</span>
+            </span>
+            <span className="latest-ai-strip-meta">
+              {latestAiBall.over}.{latestAiBall.ball} · Inn {latestAiBall.innings}
+            </span>
+          </div>
+          <p className="latest-ai-strip-text">{latestAiBall.commentary}</p>
         </div>
       )}
 

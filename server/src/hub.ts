@@ -62,6 +62,7 @@ export function attachHub(server: Server) {
     }) => {
       broadcast(matchId, {
         type: "commentary",
+        matchId,
         seq,
         commentary,
         commentarySource: commentarySource ?? "ai",
