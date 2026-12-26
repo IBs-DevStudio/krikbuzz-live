@@ -37,10 +37,11 @@ model Ball {
   extra      String?
   extraRuns  Int      @default(0)
   wicket     Boolean  @default(false)
-  batter     String
-  bowler     String
-  commentary String?
-  createdAt  DateTime @default(now())
+  batter           String
+  bowler           String
+  commentary       String?
+  commentarySource String   @default("template")
+  createdAt        DateTime @default(now())
   match      Match    @relation(fields: [matchId], references: [id])
 
   @@unique([matchId, seq])

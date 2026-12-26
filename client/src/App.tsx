@@ -317,10 +317,23 @@ export function App() {
                       </span>
                       <h2 className="section-heading">Live Ball-by-Ball</h2>
                     </div>
-                    <span className="feed-header-pill">
-                      <span className="feed-header-dot" aria-hidden="true" />
-                      {live.balls.length} {live.balls.length === 1 ? "ball" : "balls"}
-                    </span>
+                    <div className="feed-header-right">
+                      {live.balls.some((b) => b.commentarySource === "ai") && (
+                        <span
+                          className="feed-ai-pill"
+                          title="AI commentary generated from verified match data."
+                          aria-label="AI commentary generated from verified match data."
+                        >
+                          <AskSparkleIcon size={12} />
+                          <span className="feed-ai-pill-full">AI Enhanced</span>
+                          <span className="feed-ai-pill-short">AI</span>
+                        </span>
+                      )}
+                      <span className="feed-header-pill">
+                        <span className="feed-header-dot" aria-hidden="true" />
+                        {live.balls.length} {live.balls.length === 1 ? "ball" : "balls"}
+                      </span>
+                    </div>
                   </div>
                   <FeedTab
                     balls={live.balls}

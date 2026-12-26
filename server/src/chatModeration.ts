@@ -1,4 +1,10 @@
-type ModerationStatus = "safe" | "abusive" | "unavailable";
+import {
+  requestOpenRouter,
+  resolveOpenRouterModel,
+  type OpenRouterResponseFormat,
+} from "./openrouter";
+
+export type ModerationStatus = "safe" | "abusive" | "unavailable";
 
 const SYSTEM_PROMPT = `
 You are an AI moderator for Krikbuzz Live cricket fan chat.
@@ -31,190 +37,55 @@ or
 {"abusive":false}
 `;
 
+const STRICT_MODERATION_FORMAT: OpenRouterResponseFormat = {
+  type: "json_schema",
+  json_schema: {
+    name: "chat_moderation",
+    strict: true,
+    schema: {
+      type: "object",
+      properties: {
+        abusive: { type: "boolean" },
+      },
+      required: ["abusive"],
+      additionalProperties: false,
+    },
+  },
+};
+
+const STRICT_VERDICT_RE = /^\s*\{\s*"abusive"\s*:\s*(true|false)\s*\}\s*$/;
+
 export async function moderateWithAI(
   text: string
 ): Promise<ModerationStatus> {
-  const key = process.env.OPENROUTER_API_KEY?.trim();
+  const model = resolveOpenRouterModel(
+    process.env.OPENROUTER_MODERATION_MODEL
+  );
 
-  const model =
-    process.env.OPENROUTER_MODERATION_MODEL?.trim() ||
-    "openrouter/free";
+  const result = await requestOpenRouter({
+    tag: "chat-moderation",
+    model,
+    systemPrompt: SYSTEM_PROMPT,
+    userContent: JSON.stringify({ message: text }),
+    temperature: 0,
+    maxTokens: 512,
+    responseFormat: (attempt) =>
+      attempt === 1 ? STRICT_MODERATION_FORMAT : undefined,
+    validateContent: (content) => STRICT_VERDICT_RE.test(content),
+    maxAttempts: 2,
+    timeoutMs: 4000,
+    totalBudgetMs: 7000,
+    maxRetryAfterMs: 1500,
+  });
 
-  if (
-    !key ||
-    (model !== "openrouter/free" &&
-      !model.endsWith(":free"))
-  ) {
-    console.error("[chat] Missing key or invalid free model");
+  if (!result.ok) {
     return "unavailable";
   }
 
-  // First attempt: structured JSON.
-  // Second attempt: prompt-based JSON.
-
-  for (const strict of [true, false]) {
-    const start = Date.now();
-    let selected = model;
-
-    const warn = (reason: string) =>
-      console.warn("[chat moderation]", {
-        strict,
-        selected,
-        reason,
-        ms: Date.now() - start,
-      });
-
-    try {
-      const res = await fetch(
-        "https://openrouter.ai/api/v1/chat/completions",
-        {
-          method: "POST",
-
-          headers: {
-            Authorization: `Bearer ${key}`,
-            "Content-Type": "application/json",
-          },
-
-          signal: AbortSignal.timeout(8000),
-
-          body: JSON.stringify({
-            model,
-            temperature: 0,
-
-            max_tokens: strict ? 512 : 1024,
-
-            messages: [
-              {
-                role: "system",
-                content: SYSTEM_PROMPT,
-              },
-              {
-                role: "user",
-                content: JSON.stringify({
-                  message: text,
-                }),
-              },
-            ],
-
-            response_format: strict
-              ? {
-                  type: "json_schema",
-
-                  json_schema: {
-                    name: "chat_moderation",
-                    strict: true,
-
-                    schema: {
-                      type: "object",
-
-                      properties: {
-                        abusive: {
-                          type: "boolean",
-                        },
-                      },
-
-                      required: ["abusive"],
-                      additionalProperties: false,
-                    },
-                  },
-                }
-              : undefined,
-          }),
-        }
-      );
-
-      // Handle provider errors
-
-      if (!res.ok) {
-        warn("HTTP " + res.status);
-
-        if (
-          [400, 404, 408, 422].includes(res.status) ||
-          res.status >= 500
-        ) {
-          continue;
-        }
-
-        return "unavailable";
-      }
-
-      const data = (await res.json()) as {
-        model?: string;
-
-        error?: {
-          code?: number;
-        };
-
-        choices?: {
-          finish_reason?: string;
-
-          message?: {
-            content?: unknown;
-            refusal?: unknown;
-          };
-        }[];
-      };
-
-      selected = data.model || model;
-
-      if (data.error) {
-        warn("Provider error " + data.error.code);
-        return "unavailable";
-      }
-
-      const choice = data.choices?.[0];
-      const content = choice?.message?.content;
-
-      // Handle provider refusals
-
-      if (
-        choice?.message?.refusal ||
-        choice?.finish_reason === "content_filter"
-      ) {
-        warn("Provider refused classification");
-        return "unavailable";
-      }
-
-      // Retry incomplete or empty responses
-
-      if (
-        choice?.finish_reason !== "stop" ||
-        typeof content !== "string" ||
-        !content.trim()
-      ) {
-        warn(
-          "Incomplete reply, finish_reason=" +
-            choice?.finish_reason
-        );
-
-        continue;
-      }
-
-      // Accept only the exact expected JSON format
-
-      const match =
-        /^\s*\{\s*"abusive"\s*:\s*(true|false)\s*\}\s*$/.exec(
-          content
-        );
-
-      if (match) {
-        return match[1] === "true"
-          ? "abusive"
-          : "safe";
-      }
-
-      warn("Invalid verdict format");
-
-    } catch (err) {
-      warn(
-        err instanceof Error
-          ? err.name
-          : "Unknown error"
-      );
-    }
+  const match = STRICT_VERDICT_RE.exec(result.content);
+  if (!match) {
+    return "unavailable";
   }
 
-  // Never publish unmoderated messages.
-
-  return "unavailable";
+  return match[1] === "true" ? "abusive" : "safe";
 }

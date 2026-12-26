@@ -234,10 +234,18 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
       }
     };
 
-    const handleCommentary = (seq: number, commentary: string) => {
+    const handleCommentary = (
+      seq: number,
+      commentary: string,
+      commentarySource: "template" | "ai" = "ai",
+    ) => {
       const existing = ballMapRef.current.get(seq);
       if (!existing) return;
-      ballMapRef.current.set(seq, { ...existing, commentary });
+      ballMapRef.current.set(seq, {
+        ...existing,
+        commentary,
+        commentarySource,
+      });
       const sorted = [...ballMapRef.current.values()].sort((a, b) => a.seq - b.seq);
       setBalls(sorted);
     };
@@ -272,7 +280,12 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
           const parsed = JSON.parse(String(event.data)) as
             | BallEvent
             | ChatEvent
-            | { type: "commentary"; seq: number; commentary: string };
+            | {
+                type: "commentary";
+                seq: number;
+                commentary: string;
+                commentarySource?: "template" | "ai";
+              };
 
           if (!parsed) return;
 
@@ -293,7 +306,11 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
             typeof parsed.seq === "number" &&
             typeof parsed.commentary === "string"
           ) {
-            handleCommentary(parsed.seq, parsed.commentary);
+            handleCommentary(
+              parsed.seq,
+              parsed.commentary,
+              parsed.commentarySource === "template" ? "template" : "ai",
+            );
           }
         } catch {
           // ignore malformed messages

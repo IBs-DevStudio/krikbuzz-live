@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getBallCommentary, getBallVisual } from "../lib/cricket";
-import { FlashEventIcon } from "./CricketGraphics";
+import { AskSparkleIcon, FlashEventIcon } from "./CricketGraphics";
 import type { BallEvent, FlashEvent } from "../types";
+import "./FeedTab.css";
 
 type FeedTabProps = {
   balls: BallEvent[];
@@ -25,8 +26,68 @@ type OverGroup = {
 export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTabProps) {
   const [collapsedOvers, setCollapsedOvers] = useState<Record<string, boolean>>({});
   const [showJumpBtn, setShowJumpBtn] = useState(false);
+  const [justEnhancedSeqs, setJustEnhancedSeqs] = useState<Set<number>>(new Set());
   const feedTopRef = useRef<HTMLDivElement | null>(null);
   const prevLatestRef = useRef<number | null>(latestBallSeq);
+  const prevSourceMapRef = useRef<Map<number, "template" | "ai">>(new Map());
+  const initializedSourcesRef = useRef(false);
+  const enhanceTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      for (const id of enhanceTimersRef.current) {
+        window.clearTimeout(id);
+      }
+      enhanceTimersRef.current = [];
+    };
+  }, []);
+
+  useEffect(() => {
+    if (balls.length === 0) return;
+
+    if (!initializedSourcesRef.current) {
+      for (const b of balls) {
+        prevSourceMapRef.current.set(
+          b.seq,
+          b.commentarySource === "ai" ? "ai" : "template",
+        );
+      }
+      initializedSourcesRef.current = true;
+      return;
+    }
+
+    const newlyEnhanced: number[] = [];
+    for (const b of balls) {
+      const nextSource: "template" | "ai" =
+        b.commentarySource === "ai" ? "ai" : "template";
+      const prevSource = prevSourceMapRef.current.get(b.seq);
+      if (prevSource === "template" && nextSource === "ai") {
+        newlyEnhanced.push(b.seq);
+      }
+      prevSourceMapRef.current.set(b.seq, nextSource);
+    }
+
+    if (newlyEnhanced.length > 0) {
+      setJustEnhancedSeqs((prev) => {
+        const next = new Set(prev);
+        for (const seq of newlyEnhanced) next.add(seq);
+        return next;
+      });
+      const timerId = window.setTimeout(() => {
+        setJustEnhancedSeqs((prev) => {
+          const next = new Set(prev);
+          for (const seq of newlyEnhanced) next.delete(seq);
+          return next;
+        });
+      }, 450);
+      enhanceTimersRef.current.push(timerId);
+    }
+  }, [balls]);
+
+  const hasAiCommentary = useMemo(
+    () => balls.some((b) => b.commentarySource === "ai"),
+    [balls],
+  );
 
   useEffect(() => {
     const onScroll = () => {
@@ -123,6 +184,31 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
           <FlashEventIcon kind={flash.kind} />
           <span className="event-flash-badge">{flash.label}</span>
           <span className="event-flash-detail">{flash.detail}</span>
+        </div>
+      )}
+
+      {asPanel && balls.length > 0 && (
+        <div className="feed-header-bar feed-header-bar--mobile">
+          <div className="feed-header-left">
+            <h2 className="section-heading">Live Ball-by-Ball</h2>
+          </div>
+          <div className="feed-header-right">
+            {hasAiCommentary && (
+              <span
+                className="feed-ai-pill"
+                title="AI commentary generated from verified match data."
+                aria-label="AI commentary generated from verified match data."
+              >
+                <AskSparkleIcon size={12} />
+                <span className="feed-ai-pill-full">AI Enhanced</span>
+                <span className="feed-ai-pill-short">AI</span>
+              </span>
+            )}
+            <span className="feed-header-pill">
+              <span className="feed-header-dot" aria-hidden="true" />
+              {balls.length} {balls.length === 1 ? "ball" : "balls"}
+            </span>
+          </div>
         </div>
       )}
 
@@ -235,10 +321,13 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
                             : ""
                       : "";
 
+                    const isAi = ball.commentarySource === "ai";
+                    const isAiEntering = isAi && justEnhancedSeqs.has(ball.seq);
+
                     return (
                       <li
                         key={ball.seq}
-                        className={`ball-row ${rowHighlight}`}
+                        className={`ball-row ${isAi ? "ball-row--ai" : ""} ${isAiEntering ? "ball-row--ai-entering" : ""} ${rowHighlight}`}
                       >
                         <div className="ball-row-left">
                           <span className="ball-over-num">
@@ -252,7 +341,23 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
                           </span>
                         </div>
                         <div className="ball-row-body">
-                          <p className="ball-commentary">{getBallCommentary(ball)}</p>
+                          <div className="ball-commentary-wrap">
+                            <p
+                              className={`ball-commentary ${isAiEntering ? "ball-commentary--ai-fade" : ""}`}
+                            >
+                              {getBallCommentary(ball)}
+                            </p>
+                            {isAi && (
+                              <span
+                                className={`ball-ai-badge ${isAiEntering ? "ball-ai-badge--pop" : ""}`}
+                                title="AI commentary generated from verified match data."
+                                aria-label="AI commentary generated from verified match data."
+                              >
+                                <AskSparkleIcon size={11} />
+                                <span>AI</span>
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </li>
                     );

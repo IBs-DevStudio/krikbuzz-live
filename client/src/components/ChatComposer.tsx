@@ -94,6 +94,17 @@ export function ChatComposer({
         </div>
       )}
 
+      {sending && (
+        <div className="fc-sending-bar" role="status" aria-live="polite">
+          <span className="fc-sending-dots" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
+          <span>Sending message...</span>
+        </div>
+      )}
+
       <form className="fc-form" onSubmit={(e) => void handleSubmit(e)}>
         <input
           ref={inputRef}

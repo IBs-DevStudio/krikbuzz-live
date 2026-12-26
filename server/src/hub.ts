@@ -49,8 +49,23 @@ export function attachHub(server: Server) {
 
   bus.on(
     "commentary",
-    ({ matchId, seq, commentary }: { matchId: string; seq: number; commentary: string }) => {
-      broadcast(matchId, { type: "commentary", seq, commentary });
+    ({
+      matchId,
+      seq,
+      commentary,
+      commentarySource,
+    }: {
+      matchId: string;
+      seq: number;
+      commentary: string;
+      commentarySource?: "template" | "ai";
+    }) => {
+      broadcast(matchId, {
+        type: "commentary",
+        seq,
+        commentary,
+        commentarySource: commentarySource ?? "ai",
+      });
     },
   );
 

@@ -35,6 +35,7 @@ export type BallEvent = {
   batter: string;
   bowler: string;
   commentary?: string | null;
+  commentarySource?: "template" | "ai";
   createdAt?: string;
 };
 

@@ -481,6 +481,52 @@
   font-size: 0.78rem;
 }
 
+.fc-sending-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(91, 61, 245, 0.08);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.fc-sending-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.fc-sending-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: fcDotPulse 900ms ease-in-out infinite;
+}
+
+.fc-sending-dots span:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.fc-sending-dots span:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+@keyframes fcDotPulse {
+  0%, 80%, 100% {
+    opacity: 0.3;
+    transform: scale(0.85);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
 .fc-form {
   display: flex;
   align-items: center;
@@ -558,7 +604,8 @@
   .fc-send-btn {
     transition: none;
   }
-  .fc-send-spinner {
+  .fc-send-spinner,
+  .fc-sending-dots span {
     animation: none;
   }
 }

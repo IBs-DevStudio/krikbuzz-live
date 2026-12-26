@@ -89,6 +89,7 @@ async function doBall(matchId: string): Promise<Ball> {
       batter,
       bowler,
       commentary,
+      commentarySource: "template",
     },
   });
 
