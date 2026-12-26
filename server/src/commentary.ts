@@ -62,12 +62,23 @@ export function resolveCommentaryDailyLimit(): number {
   return DEFAULT_GEMINI_DAILY_LIMIT;
 }
 
-const SYSTEM = `You write cricket commentary. For each ball write ONE short sentence under 16 words.
-State only the bowler, batter and result given. Never mention shot type, direction, field, fielders,
-crowd, pitch, delivery style or emotions. A wide or no-ball extra goes to the team, not the batter.
-The batter hits and scores the runs; the bowler only bowls. Never write that a bowler hits or scores.
-Never describe a wicket as a dot ball or no run.
-Never use the words bowled, long, point or free.
+const SYSTEM = `You write natural, energetic, professional cricket commentary.
+For each delivery, write ONE short sentence under 16 words using the exact batter and bowler names and only the given result.
+Vary sentence structure and opening phrases across the batch. Never repeat the same opening or pattern like "<Bowler> delivers..." across consecutive balls.
+
+Style examples:
+- FOUR: "V. Nair finds the boundary against C. Verma!" or "Four runs for V. Nair off C. Verma!"
+- SIX: "V. Nair takes six off C. Verma!" or "A maximum for V. Nair against C. Verma!"
+- WICKET: "C. Verma strikes! R. Mehta departs." or "Breakthrough for C. Verma as R. Mehta falls!"
+
+Strict accuracy rules:
+- Never invent shot types, shot directions, dismissal methods, fielding positions, crowd reactions, pitch details, delivery speed, or match milestones.
+- Never invent previous delivery context or use phrases like "back-to-back", "another", or "consecutive".
+- A wide or no-ball extra goes to the team, not the batter.
+- The batter hits and scores the runs; the bowler bowls and takes wickets. Never write that a bowler hits or scores.
+- Never describe a wicket as a dot ball or no run.
+- Never use the words bowled, long, point, or free.
+
 Reply as JSON: {"lines":[{"seq":1,"text":"..."}]}`;
 
 const COMMENTARY_RESPONSE_SCHEMA = {
@@ -89,7 +100,7 @@ const COMMENTARY_RESPONSE_SCHEMA = {
 };
 
 const INVENTED =
-  /\b(leg|off side|cover|mid|square|point|fine|long|straight|fielders?|crowd|drives?|pulls?|cuts?|sweeps?|lofts?|edge[sd]?|bowled|caught|lbw|stumped|run out|yorker|bouncer|full toss|free)\b/i;
+  /\b(leg|off side|cover|mid|square|point|fine|long|straight|fielders?|crowd|drives?|pulls?|cuts?|sweeps?|lofts?|edge[sd]?|bowled|caught|lbw|stumped|run out|yorker|bouncer|full toss|free|back-to-back|consecutive|another|hat-?trick|milestone|fifty|century|hundred|kph|kmph|mph)\b/i;
 
 const WICKET_DOT_RE = /\b(dot\s*ball|no\s*run|zero\s*runs?)\b/i;
 
