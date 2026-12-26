@@ -11,9 +11,15 @@ export default defineConfig({
       injectRegister: "auto",
 
       includeAssets: [
-        "cricket-logo.png",
-        "stadium.webp",
-        "stadium-1.jpg",
+        "cricket-logo.webp",
+        "stadium2.webp",
+        "stadium2-mobile.webp",
+        "Cricket.webp",
+        "Cricket-mobile.webp",
+        "hero-right-bg.webp",
+        "hero-right-bg-mobile.webp",
+        "match-bg.webp",
+        "match-bg-mobile.webp",
       ],
 
       manifest: {

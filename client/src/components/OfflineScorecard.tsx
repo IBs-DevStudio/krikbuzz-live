@@ -61,10 +61,11 @@ export function OfflineScorecard({
       <header className="offline-navbar">
         <div className="offline-brand">
           <img
-            src="/cricket-logo.png"
+            src="/cricket-logo.webp"
             alt=""
             width="32"
             height="32"
+            decoding="async"
           />
 
           <strong>KRIKBUZZ</strong>
