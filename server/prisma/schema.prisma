@@ -70,3 +70,25 @@ model PushSubscription {
 
   @@index([userId])
 }
+model ChatMessage {
+  id        Int      @id @default(autoincrement())
+  matchId   String
+  userId    Int
+  userName  String
+  text      String
+  status    String   @default("visible") // visible | hidden
+  createdAt DateTime @default(now())
+
+  @@index([matchId, id])
+}
+
+model ChatMute {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  matchId   String
+  until     DateTime
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, matchId])
+}

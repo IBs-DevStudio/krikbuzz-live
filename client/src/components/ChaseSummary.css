@@ -7,15 +7,21 @@
   min-width: 192px;
   min-height: 58px;
   margin-top: 5px;
-  padding: 5px 11px;
-  border-radius: 12px;
-  background: rgba(10, 8, 28, 0.56);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  padding: 8px 12px;
+  border-radius: 13px;
+  background: rgba(10, 10, 30, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   text-align: center;
   animation: inningsCardEnter 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
   transition: border-color 400ms ease, background-color 400ms ease;
+}
+
+@supports (backdrop-filter: blur(10px)) {
+  .chase-summary {
+    background: rgba(10, 10, 30, 0.55);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
 }
 
 .chase-summary--projected {
@@ -80,7 +86,7 @@
 .chase-rrr-line {
   font-size: 10px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.76);
+  color: rgba(255, 255, 255, 0.88);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);

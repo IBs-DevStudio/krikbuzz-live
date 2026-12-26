@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AskTab } from "./components/AskTab";
 import { AuthModal } from "./components/AuthModal";
+import { ChatPanel } from "./components/ChatPanel";
 import { AskSparkleIcon } from "./components/CricketGraphics";
 import { FeedTab } from "./components/FeedTab";
 import { LandingPage } from "./components/LandingPage";
@@ -27,7 +28,9 @@ function readRoute(): { path: "/" | "/match"; tab?: TabId } {
   if (pathname === "/match") {
     const t = new URLSearchParams(window.location.search).get("tab");
     const tab: TabId | undefined =
-      t === "feed" || t === "scorecard" || t === "predict" || t === "ask" ? t : undefined;
+      t === "feed" || t === "scorecard" || t === "predict" || t === "ask" || t === "chat"
+        ? t
+        : undefined;
     return { path: "/match", tab };
   }
   return { path: "/" };
@@ -53,19 +56,49 @@ export function App() {
   const initial = readRoute();
   const [route, setRoute] = useState<"/" | "/match">(initial.path);
   const [activeTab, setActiveTab] = useState<TabId>(initial.tab ?? "feed");
-  const [sideTab, setSideTab] = useState<"stats" | "squads" | "predict" | "ask">(
-    initial.tab === "predict" ? "predict" : initial.tab === "ask" ? "ask" : "stats",
+  const [sideTab, setSideTab] = useState<"stats" | "squads" | "predict" | "ask" | "chat">(
+    initial.tab === "predict"
+      ? "predict"
+      : initial.tab === "ask"
+        ? "ask"
+        : initial.tab === "chat"
+          ? "chat"
+          : "stats",
   );
   const [mobileScoreSubTab, setMobileScoreSubTab] = useState<"stats" | "squads">("stats");
   const [auth, setAuth] = useState<AuthResponse | null>(() => loadAuth());
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [pendingPredictNav, setPendingPredictNav] = useState(false);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const seenChatIdsRef = useRef(new Set<number>());
   const isDesktop = useIsDesktop();
 
   // Single shared live data & WebSocket hook reused across "/" and "/match"
   const live = useMatchLive(MATCH_ID);
   useWicketSound();
+
+  const isChatActive =
+    route === "/match" && (isDesktop ? sideTab === "chat" : activeTab === "chat");
+
+  useEffect(() => {
+    if (isChatActive) {
+      setChatUnreadCount(0);
+    }
+  }, [isChatActive]);
+
+  useEffect(() => {
+    return live.subscribeChat((event) => {
+      if (event.type !== "chat") return;
+      const msg = event.message;
+      if (seenChatIdsRef.current.has(msg.id)) return;
+      seenChatIdsRef.current.add(msg.id);
+      if (auth?.user?.id === msg.userId) return;
+      if (!isChatActive) {
+        setChatUnreadCount((prev) => prev + 1);
+      }
+    });
+  }, [live.subscribeChat, auth?.user?.id, isChatActive]);
 
   const navigate = useCallback((nextPath: "/" | "/match", tab?: TabId) => {
     const url = nextPath === "/match" && tab && tab !== "feed" ? `/match?tab=${tab}` : nextPath;
@@ -75,7 +108,7 @@ export function App() {
     setRoute(nextPath);
     if (tab) {
       setActiveTab(tab);
-      if (tab === "predict" || tab === "ask") setSideTab(tab);
+      if (tab === "predict" || tab === "ask" || tab === "chat") setSideTab(tab);
     }
     window.scrollTo({ top: 0 });
   }, []);
@@ -86,7 +119,9 @@ export function App() {
       setRoute(next.path);
       if (next.tab) {
         setActiveTab(next.tab);
-        if (next.tab === "predict" || next.tab === "ask") setSideTab(next.tab);
+        if (next.tab === "predict" || next.tab === "ask" || next.tab === "chat") {
+          setSideTab(next.tab);
+        }
       }
     };
     window.addEventListener("popstate", onPopState);
@@ -219,6 +254,7 @@ export function App() {
             mobileScoreSubTab={mobileScoreSubTab}
             onMobileScoreSubTabChange={setMobileScoreSubTab}
             showTabs={!isDesktop}
+            chatUnreadCount={chatUnreadCount}
             user={auth?.user ?? null}
             onOpenAuth={handleOpenLogin}
             onGoHome={() => navigate("/")}
@@ -294,16 +330,24 @@ export function App() {
                   />
                 </div>
 
-                <aside className="desktop-col-side" aria-label="Stats, Squads, Predictions, and Ask">
+                <aside className="desktop-col-side" aria-label="Stats, Squads, Predictions, Ask, and Fan Chat">
                   <div
                     className="side-switcher"
                     role="tablist"
                     aria-label="Match insights"
                     style={
                       {
-                        "--side-count": 4,
+                        "--side-count": 5,
                         "--side-idx":
-                          sideTab === "stats" ? 0 : sideTab === "squads" ? 1 : sideTab === "predict" ? 2 : 3,
+                          sideTab === "stats"
+                            ? 0
+                            : sideTab === "squads"
+                              ? 1
+                              : sideTab === "predict"
+                                ? 2
+                                : sideTab === "ask"
+                                  ? 3
+                                  : 4,
                       } as React.CSSProperties
                     }
                   >
@@ -375,6 +419,27 @@ export function App() {
                       </span>
                       <span className="side-switcher-label">Ask</span>
                     </button>
+
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={sideTab === "chat"}
+                      className={`side-switcher-btn ${sideTab === "chat" ? "is-active" : ""}`}
+                      onClick={() => setSideTab("chat")}
+                    >
+                      <span className="side-switcher-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4c0-1.1.9-2 2-2h8a2 2 0 0 1 2 2v5Z" />
+                          <path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1" />
+                        </svg>
+                      </span>
+                      <span className="side-switcher-label">Chat</span>
+                      {chatUnreadCount > 0 && (
+                        <span className="chat-unread-badge" aria-label={`${chatUnreadCount} unread messages`}>
+                          {chatUnreadCount > 99 ? "99+" : chatUnreadCount}
+                        </span>
+                      )}
+                    </button>
                   </div>
 
                   <div key={sideTab} className="side-panel-stage" role="tabpanel">
@@ -417,6 +482,18 @@ export function App() {
                         onRequireAuth={handleOpenLogin}
                         onAuthExpired={handleLogout}
                         asPanel={false}
+                      />
+                    )}
+                    {sideTab === "chat" && (
+                      <ChatPanel
+                        matchId={MATCH_ID}
+                        token={auth?.token ?? null}
+                        user={auth?.user ?? null}
+                        status={live.status}
+                        reconnectKey={live.chatReconnectKey}
+                        subscribe={live.subscribeChat}
+                        onRequireAuth={handleOpenLogin}
+                        onAuthExpired={handleLogout}
                       />
                     )}
                   </div>
@@ -524,6 +601,18 @@ export function App() {
                     asPanel
                   />
                 )}
+                {activeTab === "chat" && (
+                  <ChatPanel
+                    matchId={MATCH_ID}
+                    token={auth?.token ?? null}
+                    user={auth?.user ?? null}
+                    status={live.status}
+                    reconnectKey={live.chatReconnectKey}
+                    subscribe={live.subscribeChat}
+                    onRequireAuth={handleOpenLogin}
+                    onAuthExpired={handleLogout}
+                  />
+                )}
               </>
             )}
           </main>
@@ -534,6 +623,7 @@ export function App() {
         open={authOpen}
         initialMode={authMode}
         user={auth?.user ?? null}
+        token={auth?.token ?? null}
         onClose={() => {
           setAuthOpen(false);
           setPendingPredictNav(false);
