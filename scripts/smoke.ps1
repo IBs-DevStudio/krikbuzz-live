@@ -36,3 +36,7 @@ $recent | Group-Object round, innings | ForEach-Object {
 Start-Sleep 10
 $new = (Invoke-RestMethod "$u/api/matches/demo/balls?since=$($b[-1].seq)").balls
 "simulator alive:  $(@($new).Count -ge 3)"
+"chat read 200:    $((Code GET /api/matches/demo/chat) -eq 200)"
+"chat no token 401: $((Code POST /api/matches/demo/chat) -eq 401)"
+"fan hide 403:     $((Code POST /api/matches/demo/chat/1/hide $null $login.token) -eq 403)"
+"fan mute 403:     $((Code POST /api/matches/demo/chat/mute $null $login.token) -eq 403)"
