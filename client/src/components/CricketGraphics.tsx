@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 export function RedCricketBallSvg({ className = "" }: { className?: string }) {
   return (
     <svg
@@ -407,6 +409,51 @@ export function FlashEventIcon({ kind }: { kind: "four" | "six" | "wicket" }) {
       <line x1="2" y1="19" x2="11" y2="19" stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="1.8" strokeLinecap="round" />
       <circle cx="20.5" cy="14.5" r="4.5" fill="#FFFFFF" />
       <path d="M17.5 12 L23.5 17" stroke="#176B3A" strokeWidth="1.2" strokeDasharray="1.5 1.5" />
+    </svg>
+  );
+}
+
+export function NavHomeIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 10.5L12 3l9 7.5" />
+      <path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5" />
+    </svg>
+  );
+}
+
+export function NavLiveFeedIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+      <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+      <circle cx="12" cy="12" r="2" fill="currentColor" />
+      <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+      <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1" />
+    </svg>
+  );
+}
+
+export function NavSparkleIcon({ size = 15 }: { size?: number }) {
+  const gradId = useId();
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={gradId} x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#7C5CFF" />
+          <stop offset="55%" stopColor="#4B31C9" />
+          <stop offset="100%" stopColor="#0EA5E9" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M11 2.5C11.4 7.1 13.9 9.6 18.5 10C13.9 10.4 11.4 12.9 11 17.5C10.6 12.9 8.1 10.4 3.5 10C8.1 9.6 10.6 7.1 11 2.5Z"
+        fill={`url(#${gradId})`}
+      />
+      <path
+        d="M18.5 14.5C18.7 16.5 19.7 17.5 21.7 17.7C19.7 17.9 18.7 18.9 18.5 20.9C18.3 18.9 17.3 17.9 15.3 17.7C17.3 17.5 18.3 16.5 18.5 14.5Z"
+        fill="#6D4AFF"
+      />
+      <circle cx="18.2" cy="5.2" r="1.15" fill="#38BDF8" />
     </svg>
   );
 }

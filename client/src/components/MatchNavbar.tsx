@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getInitials } from "../lib/cricket";
-import { BrandEmblem } from "./CricketGraphics";
+import {
+  BrandEmblem,
+  NavHomeIcon,
+  NavLiveFeedIcon,
+  NavSparkleIcon,
+} from "./CricketGraphics";
 import type { LiveScore } from "../hooks/useMatchLive";
 import type { AuthUser, BallEvent, ConnectionStatus } from "../types";
 import { PushToggle } from "./PushToggle";
@@ -15,8 +20,11 @@ type MatchNavbarProps = {
   teamA?: string;
   teamB?: string;
   askOpen: boolean;
+  activeRoute?: "match" | "highlights";
 
   onToggleAsk: () => void;
+  onOpenMatch?: () => void;
+  onOpenHighlights?: () => void;
   onOpenLogin: () => void;
   onLogout: () => void;
   onGoHome: () => void;
@@ -54,7 +62,7 @@ function AlertKindIcon({ kind }: { kind: "wicket" | "six" | "four" | "milestone"
 
 export function MatchNavbar({
   token,
-  roundLabel,
+  roundLabel: _roundLabel,
   status,
   user,
   balls = [],
@@ -66,8 +74,12 @@ export function MatchNavbar({
   onOpenLogin,
   onLogout,
   onGoHome,
+  activeRoute = "match",
+  onOpenMatch,
+  onOpenHighlights,
 }: MatchNavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [seenAlertSeq, setSeenAlertSeq] = useState(0);
   const [clearedBeforeSeq, setClearedBeforeSeq] = useState(0);
@@ -192,26 +204,8 @@ export function MatchNavbar({
   return (
     <nav className="mc-navbar" aria-label="Match centre header">
       <div className="mc-navbar-inner">
-        {/* Left: Back button + exact Krikbuzz logo & live dot */}
+        {/* Left: Krikbuzz logo */}
         <div className="mc-nav-left">
-          <button
-            type="button"
-            className="mc-back-btn"
-            onClick={onGoHome}
-            aria-label="Back to home"
-            title="Back to home"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M15 18l-6-6 6-6"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-
           <a
             href="/"
             className="mc-brand-link"
@@ -226,14 +220,42 @@ export function MatchNavbar({
           </a>
         </div>
 
-        {/* Center: breadcrumb */}
-        <div className="mc-nav-center" aria-label="Current location">
-          <span className="mc-breadcrumb">
-            <span className="mc-crumb-base">Match Centre</span>
-            <span className="mc-crumb-sep" aria-hidden="true">·</span>
-            <span className="mc-crumb-round">{roundLabel}</span>
-          </span>
-        </div>
+        {/* Center: Unified Home | Live Feed | AI Highlights pill dock */}
+        <nav className="lp-nav-center" aria-label="Primary navigation">
+          <a
+            href="/"
+            className="lp-nav-item"
+            onClick={(e) => {
+              e.preventDefault();
+              onGoHome();
+            }}
+          >
+            <NavHomeIcon size={15} />
+            <span>Home</span>
+          </a>
+          <a
+            href="/match"
+            className={`lp-nav-item ${activeRoute === "match" ? "is-active" : ""}`}
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenMatch?.();
+            }}
+          >
+            <NavLiveFeedIcon size={15} />
+            <span>Live Feed</span>
+          </a>
+          <a
+            href="/highlights"
+            className={`lp-nav-item lp-nav-item--highlights ${activeRoute === "highlights" ? "is-active" : ""}`}
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenHighlights?.();
+            }}
+          >
+            <NavSparkleIcon size={15} />
+            <span>AI Highlights</span>
+          </a>
+        </nav>
 
         {/* Right: User / Admin + Match Alerts */}
         <div className="mc-nav-right">
@@ -375,8 +397,71 @@ export function MatchNavbar({
               </div>
             )}
           </div>
+
+          {/* Mobile menu toggle (<760px) */}
+          <button
+            type="button"
+            className={`lp-burger-btn ${mobileNavOpen ? "is-open" : ""}`}
+            aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileNavOpen}
+            onClick={() => setMobileNavOpen((prev) => !prev)}
+          >
+            <span className="lp-burger-line line-1" />
+            <span className="lp-burger-line line-2" />
+            <span className="lp-burger-line line-3" />
+          </button>
         </div>
       </div>
+
+      {mobileNavOpen && (
+        <div
+          className="lp-mobile-overlay is-open"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      )}
+      <nav
+        tabIndex={-1}
+        className={`lp-mobile-drawer ${mobileNavOpen ? "is-open" : ""}`}
+        aria-label="Mobile navigation"
+        aria-hidden={!mobileNavOpen}
+      >
+        <button
+          type="button"
+          className="lp-mobile-link"
+          tabIndex={mobileNavOpen ? 0 : -1}
+          onClick={() => {
+            setMobileNavOpen(false);
+            onGoHome();
+          }}
+        >
+          <NavHomeIcon size={16} />
+          <span>Home</span>
+        </button>
+        <button
+          type="button"
+          className={`lp-mobile-link ${activeRoute === "match" ? "lp-mobile-link-accent" : ""}`}
+          tabIndex={mobileNavOpen ? 0 : -1}
+          onClick={() => {
+            setMobileNavOpen(false);
+            onOpenMatch?.();
+          }}
+        >
+          <NavLiveFeedIcon size={16} />
+          <span>Live Feed</span>
+        </button>
+        <button
+          type="button"
+          className={`lp-mobile-link ${activeRoute === "highlights" ? "lp-mobile-link-accent" : ""}`}
+          tabIndex={mobileNavOpen ? 0 : -1}
+          onClick={() => {
+            setMobileNavOpen(false);
+            onOpenHighlights?.();
+          }}
+        >
+          <NavSparkleIcon size={16} />
+          <span>AI Highlights</span>
+        </button>
+      </nav>
     </nav>
   );
 }
