@@ -1,3 +1,4 @@
+import { canTryGroq, groqFallback, GROQ_FALLBACK_MODEL } from "./groqFallback";
 import type { EventEmitter } from "events";
 import type { Ball } from "@prisma/client";
 import { prisma } from "./db";
@@ -294,7 +295,7 @@ export function startCommentary(
     if (
       busy ||
       !batchReady ||
-      availableModels.length === 0 ||
+      (availableModels.length === 0 && !(hasGemini && hasWicket && canTryGroq("commentary"))) ||
       (!hasWicket && now < nextAt) ||
       !hasRpmCapacity(now) ||
       used >= dailyLimit - summaryReserve
@@ -332,7 +333,7 @@ export function startCommentary(
       }))
     );
 
-    let providerUsed: "gemini" | "openrouter" = hasGemini
+    let providerUsed: "gemini" | "groq" | "openrouter" = hasGemini
       ? "gemini"
       : "openrouter";
     let modelUsed = availableModels[0];
@@ -429,6 +430,17 @@ export function startCommentary(
             );
           }
         }
+      }
+
+      if (hasGemini && !lines && batch.some(b => b.wicket) && canTryGroq("commentary")) {
+        const started = Date.now();
+        providerUsed = "groq";
+        modelUsed = GROQ_FALLBACK_MODEL;
+        const raw = await groqFallback("commentary", SYSTEM, payload);
+        geminiRequestDurationMs += Date.now() - started;
+        lines = raw ? parseCommentaryLines(raw, batchSeqs) : null;
+        providerErrorReason = raw ? null : "groq_unavailable";
+        validationRejectionReason = raw && !lines ? "invalid_json_or_empty_lines" : null;
       }
 
       const remainingBudget = Math.max(0, dailyLimit - used);

@@ -94,8 +94,8 @@ After a round completes, the summary screen shows each innings with:
 - An Innings 1 / Innings 2 switch and a Completed Round selector.
 - Shortcuts to the full scorecard, back to the live match, and home.
 
-The figures in the summary come from stored deliveries. Gemini only turns those
-facts into prose, and the card is labelled with a Gemini badge so fans know the
+The figures in the summary come from stored deliveries. The model turns those
+facts into prose, and the card is labelled with an AI badge so fans know the
 text is AI-written.
 
 ## Voice "Ask the match"
@@ -208,6 +208,8 @@ npm run dev               # http://localhost:5173
 | `DATABASE_URL` | Postgres connection string |
 | `JWT_SECRET` | Long random string |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Seeded admin account |
+| `GROQ_CRICKET_FALLBACK` | Set to `true` to try GPT-OSS 120B after Gemini fails. Each process allows 15 wicket batches and 70 summaries per UTC day. Counters reset on restart. |
+| `GEMINI_SUMMARY_MODEL`, `GEMINI_SUMMARY_FALLBACK_MODEL` | Optional summary overrides. Defaults follow commentary settings. |
 | `GROQ_API_KEY` | Question classification for "Ask the match" |
 | `GEMINI_API_KEY` | Server-side access to commentary, chat moderation and innings summaries |
 | `GEMINI_MODERATION_MODEL` | Chat classifier (default `gemini-decision-2`) |
@@ -280,7 +282,7 @@ only). Commentary gets only the ball's facts, and lines failing grounding checks
 These checks cannot catch every phrase.
 
 **Innings summary:** code gathers the facts for the innings from stored balls (score,
-overs, top batter, best bowler). Gemini writes the short summary from those facts only,
+overs, top batter, best bowler). The model writes the short summary from those facts only,
 and the key moment cards show the same figures.
 
 **Offline mode:** the service worker caches the app shell and the last successful match

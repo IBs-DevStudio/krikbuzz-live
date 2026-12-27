@@ -842,7 +842,7 @@ export function HighlightsPage({
                   {isAi && (
                     <span className="hl-gemini-badge">
                       <GeminiStarsIcon size={12} />
-                      <span>Gemini</span>
+                      <span>AI</span>
                     </span>
                   )}
                 </div>

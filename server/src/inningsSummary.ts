@@ -1,3 +1,4 @@
+import { canTryGroq, groqFallback, GROQ_FALLBACK_MODEL } from "./groqFallback";
 import type { EventEmitter } from "events";
 import type { Ball } from "@prisma/client";
 import { prisma } from "./db";
@@ -583,9 +584,9 @@ export async function generateInningsSummaryWithFallback(
   model: string;
 }> {
   const primaryModel =
-    process.env.GEMINI_COMMENTARY_MODEL?.trim() || DEFAULT_PRIMARY_MODEL;
+    process.env.GEMINI_SUMMARY_MODEL?.trim() || process.env.GEMINI_COMMENTARY_MODEL?.trim() || DEFAULT_PRIMARY_MODEL;
   const fallbackModel =
-    process.env.GEMINI_COMMENTARY_FALLBACK_MODEL?.trim() ||
+    process.env.GEMINI_SUMMARY_FALLBACK_MODEL?.trim() || process.env.GEMINI_COMMENTARY_FALLBACK_MODEL?.trim() ||
     DEFAULT_FALLBACK_MODEL;
 
   const models =
@@ -629,7 +630,7 @@ export async function generateInningsSummaryWithFallback(
     });
 
     if (!res.ok) {
-      if (res.reason === "rate_limited" || res.reason === "auth" || res.reason === "config") {
+      if (res.reason === "auth" || res.reason === "config") {
         break;
       }
       continue;
@@ -643,6 +644,13 @@ export async function generateInningsSummaryWithFallback(
         model: res.model,
       };
     }
+  }
+
+  if (canTryGroq("summary")) {
+    lastModel = GROQ_FALLBACK_MODEL;
+    const raw = await groqFallback("summary", SUMMARY_SYSTEM_PROMPT, payload);
+    const validated = raw && validateAiInningsSummary(raw, stats, catalog);
+    if (validated) return { ...validated, source: "ai", model: lastModel };
   }
 
   return {
