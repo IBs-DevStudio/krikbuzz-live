@@ -7,6 +7,7 @@ import { matchesRouter } from "./matches";
 import { bootstrap } from "./bootstrap";
 import { startSimulator, bus } from "./simulator";
 import { attachHub, hasViewers } from "./hub";
+import { closeRedis, initRedis, INSTANCE_ID } from "./redis";
 import { predictionsRouter } from "./predictions";
 import { askRouter } from "./ask";
 import { startCommentary } from "./commentary";
@@ -32,6 +33,7 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 const server = http.createServer(app); // the WebSocket hub attaches to this tomorrow
+initRedis();
 attachHub(server);
 startCommentary(bus, hasViewers);
 startInningsSummary(bus);
@@ -54,7 +56,16 @@ async function main() {
   startSimulator("demo", 2500);
 }
   const port = Number(process.env.PORT ?? 3001);
-  server.listen(port, () => console.log(`API on :${port}`));
+  server.listen(port, () =>
+    console.log(`API on :${port} (instance=${INSTANCE_ID})`)
+  );
+
+  const shutdown = async () => {
+    await closeRedis();
+    server.close(() => process.exit(0));
+  };
+  process.once("SIGINT", () => void shutdown());
+  process.once("SIGTERM", () => void shutdown());
 }
 main().catch((e) => { console.error(e); process.exit(1); });
 
