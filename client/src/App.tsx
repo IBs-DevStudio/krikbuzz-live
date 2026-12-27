@@ -1,3 +1,4 @@
+import { hasCurrentInningsAi } from "./lib/cricket";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AskTab } from "./components/AskTab";
 import { AuthModal } from "./components/AuthModal";
@@ -396,7 +397,7 @@ export function App() {
                       <h2 className="section-heading">Live Ball-by-Ball</h2>
                     </div>
                     <div className="feed-header-right">
-                      {live.balls.some((b) => b.commentarySource === "ai") && (
+                      {hasCurrentInningsAi(live.balls) && (
                         <span
                           className="feed-ai-pill"
                           title="AI commentary generated from verified match data."

@@ -85,7 +85,39 @@ export function getBallVisual(ball: BallEvent): {
   };
 }
 
+export function hasAiLine(ball: BallEvent): boolean {
+  return ball.commentarySource === "ai" && Boolean(ball.commentary?.trim());
+}
+
+export function hasCurrentInningsAi(balls: BallEvent[]): boolean {
+  const latest = balls[balls.length - 1];
+  return balls.some(b => b.round === latest.round && b.innings === latest.innings && hasAiLine(b));
+}
+
 export function getBallCommentary(ball: BallEvent): string {
+  if (ball.commentarySource === "template" && ball.legal && ball.extra == null) {
+    const { bowler, batter, runs, wicket, seq } = ball;
+    // Stable wording across live updates, refreshes and replay.
+    const pick = (...lines: string[]) => lines[seq % lines.length];
+    if (wicket) return pick(
+      `OUT! ${bowler} dismisses ${batter}.`,
+      `Wicket for ${bowler}! ${batter} departs.`,
+      `${batter} is out! ${bowler} gets the wicket.`,
+    );
+    if (runs === 4) return pick(
+      `FOUR! ${batter} finds the boundary against ${bowler}.`,
+      `${batter} takes four off ${bowler}.`,
+      `Four runs for ${batter} off ${bowler}!`,
+    );
+    if (runs === 6) return pick(
+      `SIX! ${batter} clears the ropes off ${bowler}.`,
+      `${batter} hits ${bowler} for six!`,
+      `Six runs for ${batter} off ${bowler}!`,
+    );
+    if (runs === 0) return pick(`${bowler} to ${batter}, no run.`, `Dot ball from ${bowler} to ${batter}.`);
+    if (runs === 1) return pick(`${batter} takes a single off ${bowler}.`, `${bowler} to ${batter}, one run.`);
+    if (runs === 2 || runs === 3) return pick(`${batter} takes ${runs} off ${bowler}.`, `${bowler} to ${batter}, ${runs} runs.`);
+  }
   if (typeof ball.commentary === "string" && ball.commentary.trim().length > 0) {
     return ball.commentary.trim();
   }
