@@ -299,13 +299,18 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
       commentary: string,
       commentarySource: "template" | "ai" = "ai",
     ) => {
+      const cleaned = commentary.trim();
+      if (!cleaned) return;
       const existing = ballMapRef.current.get(seq);
       if (!existing) {
         const prevPending = pendingCommentaryRef.current.get(seq);
         if (prevPending?.commentarySource === "ai" && commentarySource !== "ai") {
           return;
         }
-        pendingCommentaryRef.current.set(seq, { commentary, commentarySource });
+        pendingCommentaryRef.current.set(seq, {
+          commentary: cleaned,
+          commentarySource,
+        });
         return;
       }
       if (existing.commentarySource === "ai" && commentarySource !== "ai") {
@@ -313,7 +318,7 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
       }
       ballMapRef.current.set(seq, {
         ...existing,
-        commentary,
+        commentary: cleaned,
         commentarySource,
       });
       const sorted = [...ballMapRef.current.values()].sort((a, b) => a.seq - b.seq);

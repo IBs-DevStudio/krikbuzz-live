@@ -99,7 +99,7 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
       pendingTimerRef.current = window.setTimeout(() => {
         setPendingAiDelivery(null);
         pendingTimerRef.current = null;
-      }, 15_000);
+      }, 14_000);
     } else if (pendingAiDelivery) {
       const tracked = balls.find((b) => b.seq === pendingAiDelivery.seq);
       const roundChanged =

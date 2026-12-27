@@ -107,20 +107,36 @@ const INVENTED =
 
 const WICKET_DOT_RE = /\b(dot\s*ball|no\s*run|zero\s*runs?)\b/i;
 
-// Reject invented details, wicket-as-dot descriptions, and numbers not in that ball's data
-export function grounded(text: string, b: Facts) {
-  const allowed = [b.runs, b.extraRuns, b.runs + b.extraRuns].map(String);
+export function getGroundingFailureReason(
+  text: string,
+  b: Facts
+): string | null {
+  if (b.wicket && WICKET_DOT_RE.test(text)) {
+    return "wicket_described_as_dot";
+  }
+  if (text.length > 160) {
+    return "exceeds_160_chars";
+  }
+  const inventedMatch = INVENTED.exec(text);
+  if (inventedMatch) {
+    return `invented_term:${inventedMatch[0]}`;
+  }
   const bowler = b.bowler.replace(/\./g, "\\.");
   const reversed = new RegExp(`${bowler}\\s+(hits|scores|smashes)`, "i");
-  if (b.wicket && WICKET_DOT_RE.test(text)) {
-    return false;
+  if (reversed.test(text)) {
+    return "reversed_bowler_action";
   }
-  return (
-    text.length <= 160 &&
-    !INVENTED.test(text) &&
-    !reversed.test(text) &&
-    (text.match(/\d+/g) ?? []).every((n) => allowed.includes(n))
-  );
+  const allowed = [b.runs, b.extraRuns, b.runs + b.extraRuns].map(String);
+  const badNum = (text.match(/\d+/g) ?? []).find((n) => !allowed.includes(n));
+  if (badNum !== undefined) {
+    return `unverified_number:${badNum}`;
+  }
+  return null;
+}
+
+// Reject invented details, wicket-as-dot descriptions, and numbers not in that ball's data
+export function grounded(text: string, b: Facts) {
+  return getGroundingFailureReason(text, b) === null;
 }
 
 export function parseCommentaryLines(
@@ -201,12 +217,13 @@ export function startCommentary(
     return;
   }
 
+  const MAX_QUEUE_AGE_MS = 30_000;
   const dailyLimit = resolveCommentaryDailyLimit();
   let queue: { ball: Ball; enqueuedAt: number }[] = [];
   let firstQueuedAt = 0;
   let busy = false;
   let nextAt = 0;
-  let cooldownUntil = 0;
+  const modelCooldownUntil = new Map<string, number>();
   let used = 0;
   let day = "";
   let requestTimestamps: number[] = [];
@@ -216,9 +233,20 @@ export function startCommentary(
     return requestTimestamps.length < RPM_LIMIT;
   }
 
+  function isModelCoolingDown(modelName: string, now: number): boolean {
+    return now < (modelCooldownUntil.get(modelName) ?? 0);
+  }
+
   bus.on("ball", (b: Ball) => {
     if (!hasViewers(b.matchId) || !isEligibleForAiCommentary(b)) return;
     const now = Date.now();
+    // Drop stale balls from previous rounds/innings to prevent stale queue accumulation
+    queue = queue.filter(
+      (item) =>
+        item.ball.round === b.round &&
+        item.ball.innings === b.innings &&
+        now - item.enqueuedAt <= MAX_QUEUE_AGE_MS
+    );
     if (queue.length === 0) {
       firstQueuedAt = now;
     }
@@ -242,6 +270,20 @@ export function startCommentary(
     }
 
     const now = Date.now();
+    // Prune expired entries before checking batch readiness
+    queue = queue.filter((item) => now - item.enqueuedAt <= MAX_QUEUE_AGE_MS);
+    firstQueuedAt = queue.length > 0 ? queue[0].enqueuedAt : 0;
+
+    const candidateModels = hasGemini
+      ? fallbackGeminiModel && fallbackGeminiModel !== primaryGeminiModel
+        ? [primaryGeminiModel, fallbackGeminiModel]
+        : [primaryGeminiModel]
+      : [openRouterModel];
+
+    const availableModels = candidateModels.filter(
+      (m) => !isModelCoolingDown(m, now)
+    );
+
     const hasWicket = queue.some((item) => item.ball.wicket);
     const batchReady =
       hasWicket ||
@@ -252,7 +294,7 @@ export function startCommentary(
     if (
       busy ||
       !batchReady ||
-      now < cooldownUntil ||
+      availableModels.length === 0 ||
       (!hasWicket && now < nextAt) ||
       !hasRpmCapacity(now) ||
       used >= dailyLimit - summaryReserve
@@ -264,6 +306,7 @@ export function startCommentary(
     firstQueuedAt = queue.length > 0 ? queue[0].enqueuedAt : 0;
     const batch = batchEntries.map((item) => item.ball);
     const batchSeqs = new Set(batch.map((b) => b.seq));
+    const seqList = batch.map((b) => b.seq);
     const flushStart = Date.now();
     const queueWaitMs = Math.max(
       0,
@@ -292,17 +335,14 @@ export function startCommentary(
     let providerUsed: "gemini" | "openrouter" = hasGemini
       ? "gemini"
       : "openrouter";
-    let modelUsed = hasGemini ? primaryGeminiModel : openRouterModel;
+    let modelUsed = availableModels[0];
+    let providerErrorReason: string | null = null;
+    let validationRejectionReason: string | null = null;
     let lines: { seq: number; text: string }[] | null = null;
 
     try {
       if (hasGemini) {
-        const models =
-          fallbackGeminiModel && fallbackGeminiModel !== primaryGeminiModel
-            ? [primaryGeminiModel, fallbackGeminiModel]
-            : [primaryGeminiModel];
-
-        for (const candidateModel of models) {
+        for (const candidateModel of availableModels) {
           const reqNow = Date.now();
           if (used >= dailyLimit || !hasRpmCapacity(reqNow)) break;
           used += 1;
@@ -321,17 +361,19 @@ export function startCommentary(
           geminiRequestDurationMs += res.durationMs;
 
           if (!res.ok) {
+            providerErrorReason = res.reason;
             if (res.reason === "rate_limited") {
               const waitMs = Math.max(
                 RATE_LIMIT_COOLDOWN_MS,
                 res.retryAfterMs ?? RATE_LIMIT_COOLDOWN_MS
               );
-              cooldownUntil = Math.max(cooldownUntil, Date.now() + waitMs);
-              break; // Do not immediately retry after HTTP 429
+              modelCooldownUntil.set(candidateModel, Date.now() + waitMs);
+              // Try fallback model independently if available
+              continue;
             }
             if (res.reason === "auth" || res.reason === "config") {
-              cooldownUntil = Math.max(
-                cooldownUntil,
+              modelCooldownUntil.set(
+                candidateModel,
                 Date.now() + AUTH_ERROR_COOLDOWN_MS
               );
               break;
@@ -342,8 +384,10 @@ export function startCommentary(
           const parsed = parseCommentaryLines(res.text, batchSeqs);
           if (parsed) {
             lines = parsed;
+            providerErrorReason = null;
             break;
           }
+          validationRejectionReason = "invalid_json_or_empty_lines";
         }
       } else if (hasOpenRouter && used < dailyLimit && hasRpmCapacity(Date.now())) {
         used += 1;
@@ -370,17 +414,20 @@ export function startCommentary(
         if (res.ok) {
           lines = parseCommentaryLines(res.content, batchSeqs);
           modelUsed = res.model;
-        } else if (res.reason === "rate_limited") {
-          const waitMs = Math.max(
-            RATE_LIMIT_COOLDOWN_MS,
-            (res.retryAfterSeconds ?? 60) * 1000
-          );
-          cooldownUntil = Math.max(cooldownUntil, Date.now() + waitMs);
-        } else if (res.reason === "auth" || res.reason === "config") {
-          cooldownUntil = Math.max(
-            cooldownUntil,
-            Date.now() + AUTH_ERROR_COOLDOWN_MS
-          );
+        } else {
+          providerErrorReason = res.reason;
+          if (res.reason === "rate_limited") {
+            const waitMs = Math.max(
+              RATE_LIMIT_COOLDOWN_MS,
+              (res.retryAfterSeconds ?? 60) * 1000
+            );
+            modelCooldownUntil.set(openRouterModel, Date.now() + waitMs);
+          } else if (res.reason === "auth" || res.reason === "config") {
+            modelCooldownUntil.set(
+              openRouterModel,
+              Date.now() + AUTH_ERROR_COOLDOWN_MS
+            );
+          }
         }
       }
 
@@ -388,6 +435,7 @@ export function startCommentary(
 
       if (!lines) {
         console.warn("[commentary]", {
+          seqs: seqList,
           provider: providerUsed,
           model: modelUsed,
           feature: "commentary",
@@ -396,6 +444,8 @@ export function startCommentary(
           totalLatencyMs: Date.now() - oldestCreatedAt,
           durationMs: Date.now() - flushStart,
           success: false,
+          providerErrorReason,
+          validationRejectionReason,
           acceptedLines: 0,
           broadcastUpdates: 0,
           remainingBudget,
@@ -405,10 +455,19 @@ export function startCommentary(
 
       let acceptedLines = 0;
       let broadcastUpdates = 0;
+      const rejectedReasons: string[] = [];
 
       for (const line of lines) {
         const b = batch.find((x) => x.seq === line.seq);
-        if (!b || !grounded(line.text, b)) continue;
+        if (!b) {
+          rejectedReasons.push(`seq_${line.seq}:not_in_batch`);
+          continue;
+        }
+        const reason = getGroundingFailureReason(line.text, b);
+        if (reason) {
+          rejectedReasons.push(`seq_${line.seq}:${reason}`);
+          continue;
+        }
         acceptedLines += 1;
         await prisma.ball.update({
           where: { matchId_seq: { matchId: b.matchId, seq: b.seq } },
@@ -424,6 +483,7 @@ export function startCommentary(
       }
 
       console.info("[commentary]", {
+        seqs: seqList,
         provider: providerUsed,
         model: modelUsed,
         feature: "commentary",
@@ -433,6 +493,7 @@ export function startCommentary(
         durationMs: Date.now() - flushStart,
         success: true,
         acceptedLines,
+        rejectedReasons: rejectedReasons.length > 0 ? rejectedReasons : undefined,
         broadcastUpdates,
         remainingBudget,
       });
