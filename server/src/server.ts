@@ -32,7 +32,7 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: "internal server error" });
 });
 
-const server = http.createServer(app); // the WebSocket hub attaches to this tomorrow
+const server = http.createServer(app);
 initRedis();
 attachHub(server);
 startCommentary(bus, hasViewers);
@@ -53,8 +53,8 @@ bus.on("ball", (ball: Ball) => {
 async function main() {
   await bootstrap();
   if (process.env.ENABLE_SIMULATOR !== "false") {
-  startSimulator("demo", 2500);
-}
+    startSimulator("demo", 2500);
+  }
   const port = Number(process.env.PORT ?? 3001);
   server.listen(port, () =>
     console.log(`API on :${port} (instance=${INSTANCE_ID})`)

@@ -30,8 +30,8 @@ export function formatRunRate(runs: number, legalBalls: number): string {
   return ((runs * 6) / legalBalls).toFixed(2);
 }
 
-export function nextOverFromBall(ball: Pick<BallEvent, "round" | "innings" | "over">): NextPrediction {
-  if (ball.over < LAST_OVER_INDEX) {
+export function nextOverFromBall(ball: Pick<BallEvent, "round" | "innings" | "over">, complete = false): NextPrediction {
+  if (!complete && ball.over < LAST_OVER_INDEX) {
     return { round: ball.round, innings: ball.innings, over: ball.over + 1 };
   }
   if (ball.innings === 1) {

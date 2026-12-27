@@ -27,6 +27,7 @@ export type LiveScore = {
   runs: number;
   wickets: number;
   legal: number;
+  target?: number | null;
   overs: string;
   runRate: number;
   nextPrediction: NextPrediction;
@@ -60,6 +61,7 @@ function makeScoreFromState(state: MatchState): LiveScore {
     round: state.round,
     innings: state.innings,
     runs: state.runs,
+    target: state.target ?? null,
     wickets: state.wickets,
     legal,
     overs: state.overs,
@@ -86,6 +88,9 @@ function applyBallToScore(prev: LiveScore, ball: BallEvent): LiveScore {
   const baseWickets = isNewInnings ? 0 : prev.wickets;
   const baseLegal = isNewInnings ? 0 : prev.legal;
 
+  const target = isNewInnings
+    ? (ball.innings === 2 && prev.round === ball.round ? prev.runs + 1 : null)
+    : prev.target;
   const runs = baseRuns + ball.runs + ball.extraRuns;
   const wickets = baseWickets + (ball.wicket ? 1 : 0);
   const legal = baseLegal + (ball.legal ? 1 : 0);
@@ -98,7 +103,8 @@ function applyBallToScore(prev: LiveScore, ball: BallEvent): LiveScore {
     legal,
     overs: formatOvers(legal),
     runRate: Number(formatRunRate(runs, legal)),
-    nextPrediction: nextOverFromBall(ball),
+    target,
+    nextPrediction: nextOverFromBall(ball, wickets >= 10 || (target != null && runs >= target)),
   };
 }
 

@@ -1,4 +1,5 @@
 import { Response, Router } from "express";
+import { isInningsComplete } from "./inningsSummary";
 import { prisma } from "./db";
 import { AuthedRequest, requireAuth } from "./auth";
 
@@ -10,10 +11,35 @@ const LAST_OVER = 4; // 5-over innings, overs numbered 0-4 like the ball data
 const lastBall = (matchId: string) =>
   prisma.ball.findFirst({ where: { matchId }, orderBy: { seq: "desc" } });
 
-// The only over open for predictions: the one after the latest ball
-function nextOver(last: { round: number; innings: number; over: number } | null) {
+async function chaseTarget(matchId: string, round: number) {
+  const { _sum } = await prisma.ball.aggregate({
+    where: { matchId, round, innings: 1 },
+    _sum: { runs: true, extraRuns: true },
+  });
+  return (_sum.runs ?? 0) + (_sum.extraRuns ?? 0) + 1;
+}
+
+async function inningsState(matchId: string, last: Awaited<ReturnType<typeof lastBall>>) {
+  if (!last) return { runs: 0, wickets: 0, legal: 0, target: null, complete: false };
+  const [balls, target] = await Promise.all([
+    prisma.ball.findMany({
+      where: { matchId, round: last.round, innings: last.innings, seq: { lte: last.seq } },
+      select: { runs: true, extraRuns: true, wicket: true, legal: true },
+    }),
+    last.innings === 2 ? chaseTarget(matchId, last.round) : null,
+  ]);
+  const runs = balls.reduce((sum, b) => sum + b.runs + b.extraRuns, 0);
+  const wickets = balls.filter(b => b.wicket).length;
+  const legal = balls.filter(b => b.legal).length;
+  const complete = isInningsComplete({
+    innings: last.innings, legalBalls: legal, wickets, totalRuns: runs, target,
+  });
+  return { runs, wickets, legal, target, complete };
+}
+
+function nextOver(last: { round: number; innings: number; over: number } | null, complete: boolean) {
   if (!last) return { round: 1, innings: 1, over: 0 };
-  if (last.over < LAST_OVER) return { round: last.round, innings: last.innings, over: last.over + 1 };
+  if (!complete && last.over < LAST_OVER) return { round: last.round, innings: last.innings, over: last.over + 1 };
   if (last.innings === 1) return { round: last.round, innings: 2, over: 0 };
   return { round: last.round + 1, innings: 1, over: 0 };
 }
@@ -29,12 +55,7 @@ predictionsRouter.get("/:id/state", async (req, res) => {
     const match = await prisma.match.findUnique({ where: { id: matchId } });
     if (!match) return res.status(404).json({ error: "match not found" });
     const last = await lastBall(matchId);
-    const balls = last
-      ? await prisma.ball.findMany({ where: { matchId, round: last.round, innings: last.innings } })
-      : [];
-    const runs = balls.reduce((n, b) => n + b.runs + b.extraRuns, 0);
-    const wickets = balls.filter((b) => b.wicket).length;
-    const legal = balls.filter((b) => b.legal).length;
+    const { runs, wickets, legal, target, complete } = await inningsState(matchId, last);
     res.json({
       matchId, teamA: match.teamA, teamB: match.teamB,
       round: last?.round ?? 1, innings: last?.innings ?? 1,
@@ -42,7 +63,7 @@ predictionsRouter.get("/:id/state", async (req, res) => {
       overs: `${Math.floor(legal / 6)}.${legal % 6}`,
       runRate: legal ? Number(((runs * 6) / legal).toFixed(2)) : 0,
       lastSeq: last?.seq ?? 0,
-      nextPrediction: nextOver(last),
+      target, nextPrediction: nextOver(last, complete),
     });
   } catch (e) { fail(res, e); }
 });
@@ -57,7 +78,9 @@ predictionsRouter.post("/:id/predictions", requireAuth, async (req: AuthedReques
     if (!(await prisma.match.findUnique({ where: { id: matchId } })))
       return res.status(404).json({ error: "match not found" });
 
-    const next = nextOver(await lastBall(matchId));
+    const last = await lastBall(matchId);
+    const { complete } = await inningsState(matchId, last);
+    const next = nextOver(last, complete);
     if (innings !== next.innings || over !== next.over)
       return res.status(409).json({ error: "that over is locked or not open yet", open: next });
 

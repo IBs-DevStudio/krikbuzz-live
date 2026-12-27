@@ -8,10 +8,11 @@ const TARGET_DELIVERIES = Number(process.env.TARGET_DELIVERIES || 10);
 const TIMEOUT_MS = Number(process.env.TEST_TIMEOUT_MS || 60_000);
 
 function toWsUrl(httpUrl, since) {
-  const wsBase = httpUrl.replace(/^http/i, (m) =>
-    m.toLowerCase() === "https" ? "wss" : "ws"
-  );
-  return `${wsBase}/ws?matchId=${encodeURIComponent(MATCH_ID)}&since=${since}`;
+  const url = new URL("/ws", httpUrl);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  url.searchParams.set("matchId", MATCH_ID);
+  url.searchParams.set("since", String(since));
+  return url.href;
 }
 
 async function fetchState(baseUrl, label) {
@@ -22,9 +23,13 @@ async function fetchState(baseUrl, label) {
   return res.json();
 }
 
-function connectClient(httpUrl, since, label) {
+function connectClient(httpUrl, since, label, onBall) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(toWsUrl(httpUrl, since));
+    ws.on("message", (raw) => {
+      const msg = JSON.parse(String(raw));
+      if (msg.type === "ball") onBall(msg);
+    });
     const timer = setTimeout(() => {
       ws.terminate();
       reject(new Error(`[${label}] WebSocket connect timeout`));
@@ -63,9 +68,6 @@ async function main() {
   const dupB = [];
   const deltas = [];
 
-  const wsA = await connectClient(INSTANCE_A, startSeq, "Instance A");
-  const wsB = await connectClient(INSTANCE_B, startSeq, "Instance B");
-
   const recordBall = (map, dups, label, ball) => {
     if (ball.seq <= startSeq) return;
     if (map.has(ball.seq)) {
@@ -87,15 +89,10 @@ async function main() {
     }
   };
 
-  wsA.on("message", (raw) => {
-    const msg = JSON.parse(String(raw));
-    if (msg?.type === "ball") recordBall(ballsA, dupA, "Instance A", msg);
-  });
-
-  wsB.on("message", (raw) => {
-    const msg = JSON.parse(String(raw));
-    if (msg?.type === "ball") recordBall(ballsB, dupB, "Instance B", msg);
-  });
+  const [wsA, wsB] = await Promise.all([
+    connectClient(INSTANCE_A, startSeq, "Instance A", b => recordBall(ballsA, dupA, "Instance A", b)),
+    connectClient(INSTANCE_B, startSeq, "Instance B", b => recordBall(ballsB, dupB, "Instance B", b)),
+  ]);
 
   // Wait for TARGET_DELIVERIES new balls on both instances
   const deadline = Date.now() + TIMEOUT_MS;
@@ -116,16 +113,13 @@ async function main() {
   assert.equal(dupA.length, 0, `Duplicate deliveries on Instance A: ${dupA.join(",")}`);
   assert.equal(dupB.length, 0, `Duplicate deliveries on Instance B: ${dupB.join(",")}`);
 
-  // Verify contiguous sequence numbers & identical payloads
-  for (let i = 0; i < commonSeqs.length; i++) {
-    const seq = commonSeqs[i];
-    if (i > 0) {
-      assert.equal(
-        seq,
-        commonSeqs[i - 1] + 1,
-        `Missing sequence gap between ${commonSeqs[i - 1]} and ${seq}`
-      );
+  for (const [label, balls] of [["A", ballsA], ["B", ballsB]]) {
+    let expected = startSeq + 1;
+    for (const seq of balls.keys()) {
+      assert.equal(seq, expected++, `Instance ${label} received a gap or reordered ball`);
     }
+  }
+  for (const seq of commonSeqs) {
     const payloadA = ballsA.get(seq).ball;
     const payloadB = ballsB.get(seq).ball;
     assert.deepEqual(payloadA, payloadB, `Payload mismatch at seq=${seq}`);
@@ -145,20 +139,16 @@ async function main() {
   }
 
   const replayedSeqs = [];
-  const wsB2 = await connectClient(INSTANCE_B, lastSeenB, "Instance B (Replay)");
-  wsB2.on("message", (raw) => {
-    const msg = JSON.parse(String(raw));
-    if (msg?.type === "ball" && msg.seq > lastSeenB) {
-      replayedSeqs.push(msg.seq);
-    }
-  });
+  assert.ok(ballsA.has(lastSeenB + 2), "Two offline deliveries were not observed");
+  const wsB2 = await connectClient(INSTANCE_B, lastSeenB, "Instance B (Replay)",
+    msg => replayedSeqs.push(msg.seq));
 
   await new Promise((r) => setTimeout(r, 2000));
   wsA.close();
   wsB2.close();
 
   assert.ok(
-    replayedSeqs.includes(lastSeenB + 1) && replayedSeqs.includes(lastSeenB + 2),
+    replayedSeqs.length >= 2 && replayedSeqs.every((seq, i) => seq === lastSeenB + i + 1),
     `Expected replay of seq ${lastSeenB + 1} and ${lastSeenB + 2}, got [${replayedSeqs.join(",")}]`
   );
   assert.equal(

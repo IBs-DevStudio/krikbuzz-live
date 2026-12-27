@@ -57,7 +57,10 @@ matchesRouter.get("/:id/innings-summary", async (req, res) => {
 });
 
 matchesRouter.post("/:id/simulate", requireAuth, requireAdmin, async (req, res) => {
-    if (!(await prisma.match.findUnique({ where: { id: String(req.params.id) } })))
+  if (process.env.ENABLE_SIMULATOR === "false") {
+    return res.status(409).json({ error: "Simulation disabled on this instance" });
+  }
+  if (!(await prisma.match.findUnique({ where: { id: String(req.params.id) } })))
     return res.status(404).json({ error: "match not found" });
-   res.json({ ball: await simulateBall(String(req.params.id)) });
+  res.json({ ball: await simulateBall(String(req.params.id)) });
 });
