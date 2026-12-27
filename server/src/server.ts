@@ -36,7 +36,7 @@ const server = http.createServer(app);
 initRedis();
 attachHub(server);
 startCommentary(bus, hasViewers);
-startInningsSummary(bus);
+startInningsSummary(bus, hasViewers);
 bus.on("ball", (ball: Ball) => {
   if (!ball.wicket) return;
 
