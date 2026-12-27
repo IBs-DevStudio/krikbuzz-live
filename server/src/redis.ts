@@ -44,18 +44,28 @@ export function isRedisReady(): boolean {
   return Boolean(pubClient && subClient && pubReady && subReady);
 }
 
+function redisErrorCode(error: unknown): string {
+  const code = (error as NodeJS.ErrnoException | null)?.code;
+  return typeof code === "string" && /^[A-Z0-9_]{1,32}$/.test(code) ? code : "REDIS_ERROR";
+}
+
 function createRedisClient(url: string, role: "pub" | "sub"): Redis {
   const useTls = url.startsWith("rediss://");
-  const client = new Redis(url, {
-    tls: useTls ? {} : undefined,
-    maxRetriesPerRequest: null,
-    enableReadyCheck: true,
-    lazyConnect: false,
-    retryStrategy: (times) => {
-      if (shuttingDown) return null;
-      return Math.min(5000, times * 250);
-    },
-  });
+  let client: Redis;
+  try {
+    const parsed = new URL(url);
+    if (!["redis:", "rediss:"].includes(parsed.protocol) || !parsed.hostname) {
+      throw new Error();
+    }
+    client = new Redis(url, {
+      tls: useTls ? {} : undefined,
+      maxRetriesPerRequest: null,
+      retryStrategy: (times) => shuttingDown ? null : Math.min(5000, times * 250),
+    });
+  } catch {
+    // URL parser errors can include the entire connection string.
+    throw new Error("Redis setup failed. Check REDIS_URL and the connection options.");
+  }
 
   client.on("ready", () => {
     if (role === "pub") pubReady = true;
@@ -94,7 +104,7 @@ function createRedisClient(url: string, role: "pub" | "sub"): Redis {
       instanceId: INSTANCE_ID,
       role,
       status: "error",
-      message: err.message,
+      code: redisErrorCode(err),
     });
   });
 
@@ -137,7 +147,7 @@ export function initRedis(): void {
       console.error("[redis] Subscribe failed", {
         instanceId: INSTANCE_ID,
         channel: HUB_CHANNEL,
-        message: err.message,
+        code: redisErrorCode(err),
       });
     } else {
       console.info("[redis] Subscribed", {
@@ -214,7 +224,7 @@ export function publishHubEvent(
       instanceId: INSTANCE_ID,
       matchId,
       type,
-      message: err instanceof Error ? err.message : "Unknown error",
+      code: redisErrorCode(err),
     });
   });
 

@@ -462,12 +462,21 @@ function validateSummaryParagraph(
   const bowlerByName = new Map(stats.bowlerStats.map((b) => [b.name, b]));
 
   // Split on sentence boundaries without breaking initials (e.g. "A. Rao") or overs ("5.0")
-  const sentences = summary.split(/(?<![A-Z0-9])\.\s+|(?<=[!?])\s+/);
+  const sentences = summary.split(/(?<!\b[A-Z])\.\s+|(?<=[!?])\s+/);
   for (const sentence of sentences) {
     const playersInSentence = sentence.match(/\b[A-Z]\.\s+[A-Z][a-z]+\b/g) ?? [];
     if (playersInSentence.length === 0) continue;
 
-    // Collect numbers valid for the specific player(s) in this sentence
+    // Check direct claims before combining numbers from several players.
+    for (const claim of sentence.matchAll(/\b([A-Z]\.\s+[A-Z][a-z]+)\s+(?:scored|made|hit|contributed|took|claimed|picked up|conceded)\s+(\d+)\s+(runs?|wickets?)\b/gi)) {
+      const [, name, count, unit] = claim;
+      const expected = /^wicket/i.test(unit)
+        ? bowlerByName.get(name)?.wickets
+        : /conceded/i.test(claim[0])
+          ? bowlerByName.get(name)?.runsConceded
+          : batterByName.get(name)?.runs;
+      if (Number(count) !== expected) return false;
+    }
     const playerAllowed = new Set<string>(teamNums);
     for (const p of playersInSentence) {
       const bat = batterByName.get(p);

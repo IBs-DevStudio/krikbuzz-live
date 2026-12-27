@@ -54,7 +54,7 @@ You can also sign up as a new fan. Admin credentials are not published.
 | PWA (bonus) | Done: installable, offline scorecard from cache, offline banner |
 | Voice in AI chat (bonus) | Done: speak a question, edit the text, then submit |
 | Wicket push notifications (bonus) | Done: opt-in Web Push notifications, background delivery and custom foreground wicket chime |
-| G1 Redis scaling, other bonuses | Not built |
+| G1 Redis scaling | Verified with two local WebSocket servers sharing Upstash Redis |
 
 ## Fan Chat
 
@@ -90,7 +90,7 @@ A strip above the feed shows the latest AI line with its delivery number and inn
 After a round completes, the summary screen shows each innings with:
 
 - A short AI-written summary of the innings (score, overs, top batter and key bowler).
-- Three key moments: standout batter, key bowler and match outcome.
+- Three highlights selected from verified facts, such as the top batter, biggest over and result.
 - An Innings 1 / Innings 2 switch and a Completed Round selector.
 - Shortcuts to the full scorecard, back to the live match, and home.
 
@@ -294,8 +294,10 @@ VAPID-authenticated Web Push. Outgoing requests are processed in
 batches of 20 to limit concurrent delivery requests. Expired
 subscriptions are removed automatically.
 
-**100,000 fans:** the single Node process breaks first, since it holds every socket. Next step:
-several WebSocket servers fed by Redis pub/sub, one running the simulator, plus caching.
+The production demo runs one server. For multiple instances, set the same
+`REDIS_URL` and `REDIS_CHANNEL_PREFIX` on each server. Set `ENABLE_SIMULATOR=true`
+on exactly one instance and `false` on every other instance. Without a Redis URL,
+events stay local to the server.
 
 ## Known limits
 
@@ -329,9 +331,17 @@ several WebSocket servers fed by Redis pub/sub, one running the simulator, plus 
 - The current implementation sends notifications for each wicket
   without a global notification cooldown.
 - Delivery with the browser completely exited is platform-dependent.
-- Redis scaling (G1) is described but not built.
+- Redis Pub/Sub carries live events. Reconnecting clients recover missed balls from Postgres.
 
 ## Tests
+
+The two-instance test used ports 3001 and 3002 with an isolated Neon database.
+Both clients received 10 shared deliveries. The average arrival difference was
+96 ms and the maximum was 202 ms. After reconnecting, the second client
+recovered deliveries 112 and 113. These measurements are from the local test.
+
+From `server/`, run `node -r tsx/cjs scripts/test-innings.cjs` for the offline
+innings checks. With both test servers running, run `node scripts/test-redis-ws.mjs`.
 
 ```bash
 .\scripts\smoke.ps1                               # live API checks (PowerShell)

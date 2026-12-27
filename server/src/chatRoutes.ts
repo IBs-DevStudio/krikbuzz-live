@@ -23,8 +23,6 @@ import { moderateWithAI } from "./chatModeration";
 
 export const chatRouter = Router();
 
-// Shared route handler
-
 type ChatHandler = (
   req: AuthedRequest,
   res: Response,
@@ -51,8 +49,6 @@ function chatHandler(
   };
 }
 
-// Public message format
-
 function toDto(message: ChatMessage) {
   return {
     id: message.id,
@@ -62,8 +58,6 @@ function toDto(message: ChatMessage) {
     createdAt: message.createdAt.toISOString(),
   };
 }
-
-// Check whether the user is muted
 
 async function activeMute(
   userId: number,
@@ -83,10 +77,6 @@ async function activeMute(
     },
   });
 }
-
-// ------------------------------------
-// GET CHAT HISTORY
-// ------------------------------------
 
 chatRouter.get(
   "/api/matches/:id/chat",
@@ -144,10 +134,6 @@ chatRouter.get(
   })
 );
 
-// ------------------------------------
-// SEND MESSAGE
-// ------------------------------------
-
 chatRouter.post(
   "/api/matches/:id/chat",
 
@@ -162,8 +148,6 @@ chatRouter.post(
       });
       return;
     }
-
-    // Rate limiting
 
     const rate = checkRate(userId);
 
@@ -180,8 +164,6 @@ chatRouter.post(
 
       return;
     }
-
-    // Fetch user, match and mute status
 
     const [user, match, mute] = await Promise.all([
       prisma.user.findUnique({
@@ -222,8 +204,6 @@ chatRouter.post(
       return;
     }
 
-    // Check mute
-
     if (mute) {
       const minutes = Math.max(
         1,
@@ -241,8 +221,6 @@ chatRouter.post(
       return;
     }
 
-    // Local validation
-
     const result = moderate(req.body?.text);
 
     if (!result.ok) {
@@ -251,8 +229,6 @@ chatRouter.post(
       });
       return;
     }
-
-    // AI moderation
 
     const moderation = await moderateWithAI(
       result.text
@@ -266,8 +242,6 @@ chatRouter.post(
 
       return;
     }
-
-    // Reject abusive messages
 
     if (moderation === "abusive") {
       const shouldMute = addStrike(userId);
@@ -307,8 +281,6 @@ chatRouter.post(
       return;
     }
 
-    // Store approved message
-
     const saved = await prisma.chatMessage.create({
       data: {
         matchId,
@@ -320,8 +292,6 @@ chatRouter.post(
 
     const message = toDto(saved);
 
-    // Real-time delivery
-
     broadcast(matchId, {
       type: "chat",
       message,
@@ -330,10 +300,6 @@ chatRouter.post(
     res.status(201).json(message);
   })
 );
-
-// ------------------------------------
-// ADMIN — HIDE MESSAGE
-// ------------------------------------
 
 chatRouter.post(
   "/api/matches/:id/chat/:msgId/hide",
@@ -397,10 +363,6 @@ chatRouter.post(
     });
   })
 );
-
-// ------------------------------------
-// ADMIN — MUTE USER
-// ------------------------------------
 
 chatRouter.post(
   "/api/matches/:id/chat/mute",

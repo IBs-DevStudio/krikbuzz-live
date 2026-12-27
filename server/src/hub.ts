@@ -99,7 +99,6 @@ function send(c: Client, seq: number, msg: string) {
 export function attachHub(server: Server) {
   const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
 
-  // Local bus events -> local clients + Redis Pub/Sub
   bus.on("ball", (ball: Ball) => {
     const payload = { type: "ball" as const, ...ball };
     const msg = JSON.stringify(payload);
@@ -141,7 +140,7 @@ export function attachHub(server: Server) {
     });
   });
 
-  // Remote Redis Pub/Sub events -> local WebSocket clients ONLY (never re-emit to bus or Redis)
+  // Republished events would loop back through Redis.
   subscribeHubEvents((env) => {
     if (env.originInstanceId === INSTANCE_ID) return;
     if (!markEventSeen(env.eventId)) return;
@@ -179,6 +178,7 @@ export function attachHub(server: Server) {
 
     ws.on("close", () => {
       room.delete(c);
+      if (!room.size) rooms.delete(matchId);
       updateLocalViewerPresence(matchId, room.size);
     });
     ws.on("pong", () => {

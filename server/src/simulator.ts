@@ -8,7 +8,6 @@ import { isInningsComplete } from "./inningsSummary";
 export const bus = new EventEmitter();
 bus.setMaxListeners(0);
 
-const MAX_LEGAL = 5 * 6; // 5-over innings keeps the demo moving
 const BATTERS = ["A. Rao", "S. Kulkarni", "R. Mehta", "V. Nair", "K. Iyer", "D. Patil",
   "M. Shah", "T. Reddy", "P. Joshi", "N. Gupta", "H. Singh"];
 const BOWLERS = ["J. Khan", "L. Menon", "B. Das", "C. Verma", "G. Pillai"];

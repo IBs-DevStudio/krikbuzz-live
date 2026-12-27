@@ -5392,7 +5392,7 @@ textarea:focus-visible {
 }
 
 /* =====================================================
-   Landing Page Motion & Mobile Navigation Polish
+   Landing page motion and mobile navigation
    GPU-cheap (transform + opacity only)
    ===================================================== */
 
@@ -7414,7 +7414,7 @@ textarea:focus-visible {
 }
 
 /* ==========================================================================
-   Logo Spin, Cricket Ball Loader, and Polished Ask AI Chat
+   Logo animation, loader and Ask AI chat
    ========================================================================== */
 
 .brand-emblem {
@@ -7498,7 +7498,7 @@ textarea:focus-visible {
   }
 }
 
-/* Polished Ask AI panel overrides */
+/* Ask AI panel */
 .ask-card {
   padding: 0;
   gap: 0;
@@ -8369,7 +8369,7 @@ textarea:focus-visible {
 }
 
 /* ==========================================================================
-   Competition Polish: Connection Badge, Alerts Icons, Feed Collapsible,
+   Connection badge, alert icons, collapsible feed,
    Leaderboard Medals, Prediction Window, Progress Transitions, Mobile Touch
    ========================================================================== */
 

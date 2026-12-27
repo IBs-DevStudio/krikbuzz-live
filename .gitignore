@@ -2,4 +2,6 @@
 *.tsbuildinfo
 .vscode/
 
-.env.redis-test
+node_modules/
+.env.*
+!.env.example

@@ -17,6 +17,7 @@ export type MatchState = {
   overs: string;
   runRate: number;
   lastSeq: number;
+  target?: number | null;
   nextPrediction: NextPrediction;
 };
 

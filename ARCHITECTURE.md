@@ -5,20 +5,20 @@
 ```
 React web client ──HTTP──▶ Express API ──▶ Postgres (Neon)
   (PWA + service worker)  ◀──WS──── WebSocket hub ◀── Ball simulator (match "demo")
-                                  Groq LLM ──▶ commentary, question classification
+                                  Redis Pub/Sub links WebSocket hubs
   (service worker) ◀── Web Push (VAPID) ◀── Express API (on each wicket)
 ```
 
 - **Client:** React + Vite PWA. Caches the app shell and the last scorecard for offline use. Voice questions use the browser's Web Speech API.
 - **API:** Express with JWT auth (roles `fan` and `admin`), rate limiting and Prisma.
 - **Realtime:** a WebSocket hub per match. Clients reconnect with their last `seq`.
-- **AI:** Groq classifies questions and writes commentary. Code computes every number.
+- **AI:** Groq classifies match questions. Gemini handles chat moderation, commentary and innings summaries. The server calculates scores from deliveries.
 - **Push:** the service worker receives Web Push messages and shows wicket notifications, even when the match tab is in the background. A custom chime plays only when the Match Centre is focused.
 - **Alerts API:** `/api/push/*` endpoints store and remove browser push subscriptions. Sending uses the `web-push` library with VAPID keys.
 
 ## Data model
 
-Five Prisma models on Postgres (Neon).
+Eight Prisma models on Postgres (Neon).
 
 ### User
 
@@ -56,6 +56,7 @@ One row per delivery. This is the source of truth for the scoreboard, stats, "As
 | wicket | Boolean | |
 | batter, bowler | String | |
 | commentary | String? | template line first, AI line added later |
+| commentarySource | String | `template` or `ai` |
 | createdAt | DateTime | |
 
 Indexes and constraints:
@@ -95,6 +96,14 @@ One row per browser that enabled Wicket Alerts.
 - `@@index([userId])` makes it fast to find a user's subscriptions.
 - Rows are deleted when the user disables alerts, or when the push service answers 404 or 410 (subscription expired).
 
+### ChatMessage, ChatMute and InningsSummary
+
+| Model | Stored data | Lookup |
+|---|---|---|
+| ChatMessage | Match, user ID, display name, text, visibility and creation time | Match ID and message ID |
+| ChatMute | User ID, match ID, expiry, optional reason and creation time | User ID and match ID |
+| InningsSummary | Summary, JSON highlights, source, status and timestamps | Unique by match ID, round and innings |
+
 ### Relations
 
 ```
@@ -113,11 +122,15 @@ User  1 ──── * PushSubscription  (by userId, not a database foreign key)
 5. **Commentary.** Each ball gets a template line immediately. AI lines are written in batches only while someone is watching, within the daily quota.
 6. **Wicket alerts.** When a wicket ball is stored, the server calculates the score and overs from stored balls up to that `seq`, loads all push subscriptions, and sends a VAPID-signed Web Push in batches of 20. The service worker shows the notification. Subscriptions that return 404 or 410 are removed.
 
+7. **Fan chat.** The API checks authentication, rate limits, mutes and moderation before storing a message. Hiding a message sends a removal event to connected clients.
+8. **Innings summaries.** An innings ends after 30 legal deliveries, ten wickets or a successful chase. The server computes the facts, checks the generated paragraph and renders three highlights from fact IDs. A template covers invalid or unavailable model output.
+9. **Redis.** The originating hub sends events locally and publishes them to the shared channel. Other hubs ignore their own events and recent duplicate IDs. They deliver remote events to local sockets without triggering the simulator or wicket notifications.
+
 ## Trade-offs
 
 | Decision | Why | Cost |
 |---|---|---|
-| Single Node process holds all sockets | Simple and enough for the demo | Breaks first at 100,000 fans. Next step is several WebSocket servers fed by Redis pub/sub, with one running the simulator. |
+| One simulator and multiple WebSocket hubs | Redis distributes events across instances | Operators must designate one writer. Pub/Sub has no durable replay. |
 | `seq` plus database replay for missed balls | Ordered delivery with no duplicates | Extra database reads on reconnect |
 | `@@unique([matchId, seq])` | The database rejects duplicate balls | A failed insert must be handled by the writer |
 | Code computes stats, the LLM only classifies | No invented numbers | Fewer question types are supported |
