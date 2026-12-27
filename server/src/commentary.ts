@@ -248,13 +248,14 @@ export function startCommentary(
       queue.length >= BATCH ||
       (queue.length > 0 && now - firstQueuedAt >= MAX_BATCH_WAIT_MS);
 
+    const summaryReserve = dailyLimit > 20 ? 10 : 0;
     if (
       busy ||
       !batchReady ||
       now < cooldownUntil ||
       (!hasWicket && now < nextAt) ||
       !hasRpmCapacity(now) ||
-      used >= dailyLimit
+      used >= dailyLimit - summaryReserve
     ) {
       return;
     }

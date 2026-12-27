@@ -1,5 +1,6 @@
 import type {
   AuthResponse,
+  InningsSummaryData,
   LeaderboardEntry,
   MatchState,
   PredictionBucket,
@@ -120,4 +121,27 @@ export function askMatch(
     headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify({ question }),
   });
+}
+
+export async function fetchInningsSummary(
+  matchId: string,
+  round: number,
+  innings: number,
+  signal?: AbortSignal,
+): Promise<InningsSummaryData | null> {
+  try {
+    const params = new URLSearchParams({
+      round: String(round),
+      innings: String(innings),
+    });
+    return await request<InningsSummaryData>(
+      `/api/matches/${encodeURIComponent(matchId)}/innings-summary?${params.toString()}`,
+      { signal },
+    );
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      return null;
+    }
+    throw err;
+  }
 }

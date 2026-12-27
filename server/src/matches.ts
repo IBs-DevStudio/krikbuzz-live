@@ -20,6 +20,42 @@ matchesRouter.get("/:id/balls", async (req, res) => {
   res.json({ balls });
 });
 
+matchesRouter.get("/:id/innings-summary", async (req, res) => {
+  const matchId = String(req.params.id ?? "").trim();
+  const round = Number(req.query.round);
+  const innings = Number(req.query.innings);
+
+  if (
+    !matchId ||
+    !Number.isInteger(round) ||
+    round < 1 ||
+    (innings !== 1 && innings !== 2)
+  ) {
+    return res
+      .status(400)
+      .json({ error: "round (>= 1) and innings (1 or 2) are required" });
+  }
+
+  const row = await prisma.inningsSummary.findUnique({
+    where: { matchId_round_innings: { matchId, round, innings } },
+  });
+
+  if (!row) {
+    return res.status(404).json({ error: "Innings summary not found" });
+  }
+
+  return res.json({
+    matchId: row.matchId,
+    round: row.round,
+    innings: row.innings,
+    summary: row.summary,
+    highlights: row.highlights,
+    source: row.source,
+    status: row.status,
+    updatedAt: row.updatedAt.toISOString(),
+  });
+});
+
 matchesRouter.post("/:id/simulate", requireAuth, requireAdmin, async (req, res) => {
     if (!(await prisma.match.findUnique({ where: { id: String(req.params.id) } })))
     return res.status(404).json({ error: "match not found" });

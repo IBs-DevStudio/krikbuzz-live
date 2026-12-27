@@ -70,6 +70,13 @@ export function attachHub(server: Server) {
     },
   );
 
+  bus.on("innings_summary", (payload: { matchId: string }) => {
+    broadcast(payload.matchId, {
+      type: "innings_summary",
+      ...payload,
+    });
+  });
+
   wss.on("connection", async (ws, req) => {
     ws.on("error", () => ws.terminate());
 

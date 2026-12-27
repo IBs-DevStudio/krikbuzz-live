@@ -10,6 +10,7 @@ import { attachHub, hasViewers } from "./hub";
 import { predictionsRouter } from "./predictions";
 import { askRouter } from "./ask";
 import { startCommentary } from "./commentary";
+import { startInningsSummary } from "./inningsSummary";
 import { pushRouter, notifyWicket } from "./push";
 import { chatRouter } from "./chatRoutes";
 import type { Ball } from "@prisma/client";
@@ -33,6 +34,7 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 const server = http.createServer(app); // the WebSocket hub attaches to this tomorrow
 attachHub(server);
 startCommentary(bus, hasViewers);
+startInningsSummary(bus);
 bus.on("ball", (ball: Ball) => {
   if (!ball.wicket) return;
 

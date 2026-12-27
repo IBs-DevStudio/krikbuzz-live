@@ -95,3 +95,23 @@ export type ChatEvent =
 export type ChatListener = (
   event: ChatEvent
 ) => void;
+
+export type InningsHighlight = {
+  title: string;
+  text: string;
+};
+
+export type InningsSummaryData = {
+  matchId: string;
+  round: number;
+  innings: number;
+  summary: string;
+  highlights: InningsHighlight[];
+  source: "ai" | "template";
+  status: "pending" | "ready" | "failed";
+  updatedAt: string;
+};
+
+export type InningsSummaryEvent = InningsSummaryData & {
+  type: "innings_summary";
+};

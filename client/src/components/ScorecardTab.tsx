@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { computeScorecard, formatOvers, getInitials } from "../lib/cricket";
 import { CardCornerSeam } from "./CricketGraphics";
+import { InningsSummary } from "./InningsSummary";
 import type { LiveScore } from "../hooks/useMatchLive";
-import type { BallEvent } from "../types";
+import type { BallEvent, InningsSummaryData } from "../types";
 
 type ScorecardTabProps = {
+  matchId?: string;
   balls: BallEvent[];
   score: LiveScore | null;
   teamA: string;
   teamB: string;
   initialReplaySeq: number;
+  inningsSummaries?: Record<string, InningsSummaryData>;
+  onSummaryLoaded?: (summary: InningsSummaryData) => void;
   asPanel?: boolean;
 };
 
@@ -49,11 +53,14 @@ function summarizeInnings(balls: BallEvent[], round: number, innings: number) {
 }
 
 export function ScorecardTab({
+  matchId = "demo",
   balls,
   score,
   teamA,
   teamB,
   initialReplaySeq,
+  inningsSummaries = {},
+  onSummaryLoaded = () => undefined,
   asPanel = true,
 }: ScorecardTabProps) {
   const options = useMemo<InningsOption[]>(() => {
@@ -304,6 +311,20 @@ export function ScorecardTab({
                 </span>
               </div>
             </div>
+          )}
+
+          {/* AI Innings Summary above Innings Comparison */}
+          {selected && (
+            <InningsSummary
+              matchId={matchId}
+              balls={balls}
+              selectedRound={selected.round}
+              selectedInnings={selected.innings}
+              teamA={teamA}
+              teamB={teamB}
+              inningsSummaries={inningsSummaries}
+              onSummaryLoaded={onSummaryLoaded}
+            />
           )}
 
           {/* Split visual stat bars card */}

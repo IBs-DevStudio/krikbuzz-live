@@ -93,3 +93,19 @@ model ChatMute {
 
   @@index([userId, matchId])
 }
+
+model InningsSummary {
+  id         Int      @id @default(autoincrement())
+  matchId    String
+  round      Int
+  innings    Int
+  summary    String   @default("")
+  highlights Json     @default("[]")
+  source     String   @default("template")
+  status     String   @default("pending")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([matchId, round, innings])
+  @@index([matchId, round, innings])
+}

@@ -80,6 +80,16 @@ export function isGeminiCoolingDown(
   return Date.now() < cooldownUntil[feature];
 }
 
+let sharedQuotaLow = false;
+
+export function setSharedCommentaryLowQuota(low: boolean): void {
+  sharedQuotaLow = low;
+}
+
+export function isSharedCommentaryLowQuota(): boolean {
+  return sharedQuotaLow;
+}
+
 function setGeminiCooldown(
   feature: "moderation" | "commentary",
   retryAfterMs?: number,

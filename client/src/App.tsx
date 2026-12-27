@@ -458,11 +458,14 @@ export function App() {
                   <div key={sideTab} className="side-panel-stage" role="tabpanel">
                     {sideTab === "stats" && (
                       <ScorecardTab
+                        matchId={MATCH_ID}
                         balls={live.balls}
                         score={live.score}
                         teamA={live.teamA}
                         teamB={live.teamB}
                         initialReplaySeq={live.initialReplaySeq}
+                        inningsSummaries={live.inningsSummaries}
+                        onSummaryLoaded={live.upsertInningsSummary}
                         asPanel={false}
                       />
                     )}
@@ -573,11 +576,14 @@ export function App() {
                     <div key={mobileScoreSubTab} className="side-panel-stage">
                       {mobileScoreSubTab === "stats" ? (
                         <ScorecardTab
+                          matchId={MATCH_ID}
                           balls={live.balls}
                           score={live.score}
                           teamA={live.teamA}
                           teamB={live.teamB}
                           initialReplaySeq={live.initialReplaySeq}
+                          inningsSummaries={live.inningsSummaries}
+                          onSummaryLoaded={live.upsertInningsSummary}
                           asPanel={false}
                         />
                       ) : (

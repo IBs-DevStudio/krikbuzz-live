@@ -13,6 +13,8 @@ import type {
   ChatListener,
   ConnectionStatus,
   FlashEvent,
+  InningsSummaryData,
+  InningsSummaryEvent,
   MatchState,
   NextPrediction,
 } from "../types";
@@ -48,6 +50,8 @@ type UseMatchLiveResult = {
   initialReplaySeq: number;
   subscribeChat: (listener: ChatListener) => () => void;
   chatReconnectKey: number;
+  inningsSummaries: Record<string, InningsSummaryData>;
+  upsertInningsSummary: (summary: InningsSummaryData) => void;
 };
 
 function makeScoreFromState(state: MatchState): LiveScore {
@@ -127,6 +131,28 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
   const hasConnectedOnceRef = useRef(false);
   const chatListeners = useRef(new Set<ChatListener>());
   const [chatReconnectKey, setChatReconnectKey] = useState(0);
+  const [inningsSummaries, setInningsSummaries] = useState<
+    Record<string, InningsSummaryData>
+  >({});
+
+  const upsertInningsSummary = useCallback((incoming: InningsSummaryData) => {
+    const key = `${incoming.round}-${incoming.innings}`;
+    setInningsSummaries((prev) => {
+      const existing = prev[key];
+      if (
+        existing &&
+        existing.status === "ready" &&
+        existing.source === "ai" &&
+        incoming.source !== "ai"
+      ) {
+        return prev;
+      }
+      if (existing && existing.status === "ready" && incoming.status === "pending") {
+        return prev;
+      }
+      return { ...prev, [key]: incoming };
+    });
+  }, []);
 
   const subscribeChat = useCallback((listener: ChatListener) => {
     chatListeners.current.add(listener);
@@ -324,6 +350,7 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
           const parsed = JSON.parse(String(event.data)) as
             | BallEvent
             | ChatEvent
+            | InningsSummaryEvent
             | {
                 type: "commentary";
                 matchId?: string;
@@ -333,6 +360,13 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
               };
 
           if (!parsed) return;
+
+          if (parsed.type === "innings_summary") {
+            if (!parsed.matchId || parsed.matchId === matchId) {
+              upsertInningsSummary(parsed);
+            }
+            return;
+          }
 
           if (parsed.type === "chat" || parsed.type === "chat_removed") {
             chatListeners.current.forEach((listener) => {
@@ -464,5 +498,7 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
     initialReplaySeq,
     subscribeChat,
     chatReconnectKey,
+    inningsSummaries,
+    upsertInningsSummary,
   };
 }

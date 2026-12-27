@@ -2,6 +2,7 @@ import { EventEmitter } from "events";
 import { Ball } from "@prisma/client";
 import { prisma } from "./db";
 import { templateLine } from "./commentary";
+import { isInningsComplete } from "./inningsSummary";
 
 // The WebSocket hub subscribes to this
 export const bus = new EventEmitter();
@@ -14,7 +15,8 @@ const BOWLERS = ["J. Khan", "L. Menon", "B. Das", "C. Verma", "G. Pillai"];
 
 type State = {
   seq: number; round: number; innings: number; legal: number;
-  wickets: number; striker: number; nonStriker: number;
+  wickets: number; runs: number; target: number | null;
+  striker: number; nonStriker: number;
 };
 const states = new Map<string, State>();
 
@@ -26,9 +28,10 @@ function pick<T>(items: [T, number][]): T {
 
 // One set of rules for who is at the crease, used by live play AND the restart rebuild
 function advance(
-  s: Pick<State, "legal" | "wickets" | "striker" | "nonStriker">,
-  b: { legal: boolean; runs: number; wicket: boolean },
+  s: Pick<State, "legal" | "wickets" | "runs" | "striker" | "nonStriker">,
+  b: { legal: boolean; runs: number; extraRuns?: number; wicket: boolean },
 ) {
+  s.runs += b.runs + (b.extraRuns ?? 0);
   if (b.legal) s.legal += 1;
   if (b.wicket) {
     s.wickets += 1;
@@ -46,15 +49,28 @@ async function loadState(matchId: string): Promise<State> {
   const cached = states.get(matchId);
   if (cached) return cached;
   const last = await prisma.ball.findFirst({ where: { matchId }, orderBy: { seq: "desc" } });
-  const s: State = { seq: 0, round: 1, innings: 1, legal: 0, wickets: 0, striker: 0, nonStriker: 1 };
+  const s: State = {
+    seq: 0, round: 1, innings: 1, legal: 0, wickets: 0, runs: 0, target: null, striker: 0, nonStriker: 1,
+  };
   if (last) {
     s.seq = last.seq;
     s.round = last.round;
     s.innings = last.innings;
-    const balls = await prisma.ball.findMany({
-      where: { matchId, round: last.round, innings: last.innings },
-      orderBy: { seq: "asc" },
-    });
+    const [balls, inn1Balls] = await Promise.all([
+      prisma.ball.findMany({
+        where: { matchId, round: last.round, innings: last.innings },
+        orderBy: { seq: "asc" },
+      }),
+      last.innings === 2
+        ? prisma.ball.findMany({
+            where: { matchId, round: last.round, innings: 1 },
+            select: { runs: true, extraRuns: true },
+          })
+        : Promise.resolve([]),
+    ]);
+    if (last.innings === 2 && inn1Balls.length > 0) {
+      s.target = inn1Balls.reduce((sum, b) => sum + b.runs + b.extraRuns, 0) + 1;
+    }
     for (const b of balls) advance(s, b);
   }
   states.set(matchId, s);
@@ -64,10 +80,24 @@ async function loadState(matchId: string): Promise<State> {
 async function doBall(matchId: string): Promise<Ball> {
   const s = await loadState(matchId);
 
-  if (s.legal >= MAX_LEGAL || s.wickets >= 10) {
-    if (s.innings === 1) s.innings = 2;
-    else { s.innings = 1; s.round += 1; }
-    Object.assign(s, { legal: 0, wickets: 0, striker: 0, nonStriker: 1 });
+  if (
+    isInningsComplete({
+      innings: s.innings,
+      legalBalls: s.legal,
+      wickets: s.wickets,
+      totalRuns: s.runs,
+      target: s.target,
+    })
+  ) {
+    if (s.innings === 1) {
+      s.innings = 2;
+      s.target = s.runs + 1;
+    } else {
+      s.innings = 1;
+      s.round += 1;
+      s.target = null;
+    }
+    Object.assign(s, { legal: 0, wickets: 0, runs: 0, striker: 0, nonStriker: 1 });
   }
 
   const extra = pick<string | null>([[null, 92], ["wide", 5], ["noball", 3]]);
@@ -94,7 +124,7 @@ async function doBall(matchId: string): Promise<Ball> {
   });
 
   // Move the state on only after the ball is saved
-  advance(s, { legal, runs, wicket });
+  advance(s, { legal, runs, extraRuns, wicket });
   s.seq += 1;
 
   bus.emit("ball", created);
