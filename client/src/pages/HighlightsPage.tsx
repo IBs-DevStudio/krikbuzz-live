@@ -4,7 +4,7 @@ import { AskSparkleIcon } from "../components/CricketGraphics";
 import { HighlightCard } from "../components/HighlightCard";
 import { MatchNavbar } from "../components/MatchNavbar";
 import { fetchInningsSummary } from "../lib/api";
-import { computeScorecard, formatOvers, formatRunRate } from "../lib/cricket";
+import { computeScorecard, formatOvers, formatRunRate, getInitials } from "../lib/cricket";
 import type { LiveScore } from "../hooks/useMatchLive";
 import type {
   AuthUser,
@@ -611,36 +611,49 @@ export function HighlightsPage({
           </div>
 
           <h1 className="hl-hero-heading">Match Highlights</h1>
+          <p className="hl-hero-tagline">
+            “Instant AI match recaps &amp; three key moments, grounded in every verified delivery.”
+          </p>
 
           <div className="hl-hero-scoreboard">
-            <div className="hl-team-col">
-              <span className="hl-team-name">{teamA || "Team A"}</span>
-              <span className="hl-team-score">
-                {roundInn1 ? `${roundInn1.runs}/${roundInn1.wickets}` : "—"}
+            <div className="hl-team-side">
+              <span className="hl-team-badge hl-team-badge--a" aria-hidden="true">
+                {getInitials(teamA || "Team A")}
               </span>
-              <span className="hl-team-overs">
-                {roundInn1 ? `${roundInn1.overs} overs` : "Innings 1"}
-              </span>
+              <div className="hl-team-col">
+                <span className="hl-team-name">{teamA || "Team A"}</span>
+                <span className="hl-team-score">
+                  {roundInn1 ? `${roundInn1.runs}/${roundInn1.wickets}` : "—"}
+                </span>
+                <span className="hl-team-overs">
+                  {roundInn1 ? `${roundInn1.overs} overs` : "Innings 1"}
+                </span>
+              </div>
             </div>
 
             <span className="hl-vs-badge" aria-hidden="true">VS</span>
 
-            <div className="hl-team-col hl-team-col--right">
-              <span className="hl-team-name">{teamB || "Team B"}</span>
-              <span className="hl-team-score">
-                {roundInn2
-                  ? `${roundInn2.runs}/${roundInn2.wickets}`
-                  : liveInn2Card
-                    ? `${liveInn2Card.runs}/${liveInn2Card.wickets}`
-                    : "Yet to bat"}
+            <div className="hl-team-side hl-team-side--right">
+              <span className="hl-team-badge hl-team-badge--b" aria-hidden="true">
+                {getInitials(teamB || "Team B")}
               </span>
-              <span className="hl-team-overs">
-                {roundInn2
-                  ? `${roundInn2.overs} overs`
-                  : liveInn2Card
-                    ? `${liveInn2Card.overs} overs (Live)`
-                    : "Innings 2"}
-              </span>
+              <div className="hl-team-col">
+                <span className="hl-team-name">{teamB || "Team B"}</span>
+                <span className="hl-team-score">
+                  {roundInn2
+                    ? `${roundInn2.runs}/${roundInn2.wickets}`
+                    : liveInn2Card
+                      ? `${liveInn2Card.runs}/${liveInn2Card.wickets}`
+                      : "Yet to bat"}
+                </span>
+                <span className="hl-team-overs">
+                  {roundInn2
+                    ? `${roundInn2.overs} overs`
+                    : liveInn2Card
+                      ? `${liveInn2Card.overs} overs (Live)`
+                      : "Innings 2"}
+                </span>
+              </div>
             </div>
           </div>
 

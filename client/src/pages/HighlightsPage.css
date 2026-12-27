@@ -174,17 +174,68 @@
   text-shadow: 0 3px 18px rgba(10, 14, 30, 0.85), 0 1px 4px rgba(10, 14, 30, 0.72);
 }
 
+.hl-hero-tagline {
+  margin: -10px auto 0;
+  max-width: 56ch;
+  text-align: center;
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 500;
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 2px 12px rgba(10, 14, 30, 0.9), 0 1px 3px rgba(10, 14, 30, 0.8);
+}
+
 .hl-hero-scoreboard {
+  width: 100%;
+  margin: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
-  padding: 14px 18px;
-  border-radius: 16px;
-  background: rgba(10, 10, 30, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  gap: 20px;
+  padding: 6px 4px;
+  background: transparent;
+  border: 0;
+  text-shadow: 0 2px 14px rgba(10, 14, 30, 0.92), 0 1px 4px rgba(10, 14, 30, 0.82);
+}
+
+.hl-team-side {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.hl-team-side--right {
+  justify-self: end;
+}
+
+.hl-team-badge {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+  text-shadow: none;
+  box-shadow: 0 6px 18px rgba(10, 14, 30, 0.35);
+}
+
+.hl-team-badge--a {
+  background: rgba(255, 255, 255, 0.94);
+  color: #17142b;
+  border: 2px solid rgba(255, 255, 255, 0.98);
+}
+
+.hl-team-badge--b {
+  background: rgba(24, 16, 72, 0.88);
+  color: #ffffff;
+  border: 2px solid rgba(255, 255, 255, 0.55);
 }
 
 .hl-team-col {
@@ -192,6 +243,8 @@
   flex-direction: column;
   gap: 3px;
   min-width: 0;
+  text-align: left;
+  align-items: flex-start;
 }
 
 .hl-team-col--right {
@@ -452,17 +505,20 @@
   margin: 0;
   max-width: 72ch;
   font-family: "Inter", system-ui, sans-serif;
-  font-size: 1.03rem;
-  line-height: 1.72;
+  font-size: 0.96rem;
+  line-height: 1.85;
   color: #17142b;
 }
 
 .hl-em {
   display: inline-block;
-  padding: 1px 6px;
-  border-radius: 6px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 0.92em;
+  line-height: 1.35;
   font-weight: 700;
   white-space: nowrap;
+  vertical-align: baseline;
 }
 
 .hl-summary-turning-point {
@@ -931,7 +987,17 @@
   .hl-hero-scoreboard {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     gap: 8px;
-    padding: 12px;
+    padding: 8px 2px;
+  }
+
+  .hl-team-side {
+    gap: 8px;
+  }
+
+  .hl-team-badge {
+    width: 36px;
+    height: 36px;
+    font-size: 0.76rem;
   }
 
   .hl-team-name {
@@ -957,7 +1023,8 @@
   }
 
   .hl-summary-body {
-    font-size: 0.96rem;
+    font-size: 0.91rem;
+    line-height: 1.8;
   }
 
   .hl-moments-grid {
