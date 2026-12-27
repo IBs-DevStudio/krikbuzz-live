@@ -1,8 +1,9 @@
 # Krikbuzz Live
 
 A real-time cricket match centre featuring AI-powered ball-by-ball commentary,
-WebSocket-based live updates, over-by-over predictions, interactive match
-questions, voice input, offline PWA scorecards and wicket push notifications.
+WebSocket-based live updates, Fan Chat, over-by-over predictions, interactive match
+questions, AI innings summaries, voice input, offline PWA scorecards and wicket push
+notifications.
 
 Built for the India AI Open Round 2 challenge.
 
@@ -46,13 +47,56 @@ You can also sign up as a new fan. Admin credentials are not published.
 | M2 Live feed | Done: sequenced balls, scoreboard counts legal balls only |
 | M3 Realtime and replay | Done: tested with 50 clients |
 | M4 Predictions and leaderboard | Done: over-by-over picks, exact/adjacent scoring, result banner after each over |
-| M5 Fan chat, rate limit, moderation | In progress |
-| M6 AI commentary and "Ask the match" | Done, with the limits below |
+| M5 Fan chat, rate limit, moderation | Done: live chat per match, 5 messages per user per 10 seconds, AI moderation (HTTP 422) and admin controls |
+| M6 AI commentary and "Ask the match" | Done: AI commentary on key deliveries and answers calculated from match data |
 | M7 Product quality | Mobile-first UI with loading, empty and error states, glass-style tab bar |
+| G2 Innings summary | Done: AI-written summary and three key moments for each completed innings |
 | PWA (bonus) | Done: installable, offline scorecard from cache, offline banner |
 | Voice in AI chat (bonus) | Done: speak a question, edit the text, then submit |
 | Wicket push notifications (bonus) | Done: opt-in Web Push notifications, background delivery and custom foreground wicket chime |
-| G1 Redis scaling, G2 innings summary, other bonuses | Not built |
+| G1 Redis scaling, other bonuses | Not built |
+
+## Fan Chat
+
+Open Chat in the Match Centre on desktop or mobile. Guests can read recent
+messages. Signed-in fans can post up to 200 characters and use quick emojis.
+
+- Local rules and AI moderation screen for abuse in English, Hindi and Hinglish.
+  Blocked messages return HTTP 422.
+- Each user can submit up to five messages in ten seconds. Further attempts
+  return HTTP 429 with a retry interval.
+- Approved messages are stored in PostgreSQL and sent through the existing match
+  WebSocket. On reconnect, the client requests missed messages using the last
+  chat message ID, independently of the ball sequence.
+- Admins can hide messages and temporarily mute users. Hidden messages disappear
+  from the live conversation.
+
+## Match Centre and AI commentary
+
+The scoreboard shows overs played out of five. In the first innings, the projected
+score uses the current run rate. During the chase, the same card shows the target,
+runs needed, balls remaining and required run rate.
+
+Every delivery gets an immediate text description. While fans are watching, the
+server queues wickets and legal fours and sixes for AI commentary, giving wickets
+priority. It checks generated lines against the delivery data before saving and
+broadcasting them. If a line fails validation, the original description stays visible.
+
+The feed marks AI commentary with a lavender background and an AI badge.
+A strip above the feed shows the latest AI line with its delivery number and innings.
+
+## AI Innings Summary
+
+After a round completes, the summary screen shows each innings with:
+
+- A short AI-written summary of the innings (score, overs, top batter and key bowler).
+- Three key moments: standout batter, key bowler and match outcome.
+- An Innings 1 / Innings 2 switch and a Completed Round selector.
+- Shortcuts to the full scorecard, back to the live match, and home.
+
+The figures in the summary come from stored deliveries. Gemini only turns those
+facts into prose, and the card is labelled with a Gemini badge so fans know the
+text is AI-written.
 
 ## Voice "Ask the match"
 
@@ -113,13 +157,16 @@ an active match WebSocket connection for background delivery.
 | 23 Dec | WebSocket replay, 50-client test, scoreboard, predictions, leaderboard, web client |
 | 24 Dec | UI upgrades, match stats and squads, AI commentary, "Ask the match", fixes |
 | 25 Dec | Offline PWA scorecards, voice input in AI chat, glass-style tab navigation, redesigned prediction cards, VAPID-based Web Push notifications, persistent browser subscriptions, custom wicket chime, production notification testing and documentation |
+| 26 Dec | Added real-time Fan Chat, multilingual moderation, rate limits and admin controls. Updated account and match views, added projected scores and chase details, highlighted AI commentary and optimized background images for mobile and desktop. Added the AI innings summary with three key moments for completed rounds. |
 
 ## Architecture
 
 ```
 React web client ──HTTP──▶ Express API ──▶ Postgres (Neon)
   (PWA + service worker)  ◀──WS──── WebSocket hub ◀── Ball simulator (match "demo")
-                                  Groq LLM ──▶ commentary, question classification
+                                  Groq ──▶ match question classification
+                                  Gemini ──▶ commentary, chat moderation, innings summary
+                                  OpenRouter ──▶ fallback moderation
   (service worker) ◀── Web Push (VAPID) ◀── wicket events
 ```
 
@@ -134,7 +181,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, data flow and trade-o
 | Database | PostgreSQL (Neon), Prisma 6 |
 | Real-time communication | WebSockets (`ws`), sequenced event replay |
 | Authentication | JWT (HS256), role-based authorization |
-| Artificial intelligence | Groq API, grounded commentary, question classification |
+| Artificial intelligence | Groq, Gemini Flash Lite, Gemini Decision 2, OpenRouter |
 | Voice input | Browser Web Speech API |
 | Offline support | Progressive Web App, vite-plugin-pwa, Workbox, Service Worker |
 | Push notifications | Web Push API, VAPID, web-push, Notifications API |
@@ -161,7 +208,12 @@ npm run dev               # http://localhost:5173
 | `DATABASE_URL` | Postgres connection string |
 | `JWT_SECRET` | Long random string |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Seeded admin account |
-| `GROQ_API_KEY` | LLM access |
+| `GROQ_API_KEY` | Question classification for "Ask the match" |
+| `GEMINI_API_KEY` | Server-side access to commentary, chat moderation and innings summaries |
+| `GEMINI_MODERATION_MODEL` | Chat classifier (default `gemini-decision-2`) |
+| `GEMINI_COMMENTARY_MODEL` | Primary commentary model (default `gemini-3.5-flash-lite`) |
+| `GEMINI_COMMENTARY_FALLBACK_MODEL` | Backup commentary model (default `gemini-3.1-flash-lite`) |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODERATION_MODEL` | Optional fallback for chat moderation using `openrouter/free` |
 | `GROQ_MODEL`, `AI_DAILY_LIMIT`, `PORT` | Optional |
 | `VAPID_PUBLIC_KEY` | Public application key for browser push subscriptions |
 | `VAPID_PRIVATE_KEY` | Private server-side signing key for Web Push |
@@ -200,6 +252,10 @@ Push notifications require valid VAPID configuration.
 | GET | `/api/matches/:id/leaderboard` | none |
 | POST | `/api/matches/:id/predictions` | token |
 | POST | `/api/matches/:id/ask` | token, 5 per 30 s |
+| GET | `/api/matches/:id/chat?since=<messageId>` | none |
+| POST | `/api/matches/:id/chat` | token, 5 per 10 s |
+| POST | `/api/matches/:id/chat/:msgId/hide` | admin |
+| POST | `/api/matches/:id/chat/mute` | admin |
 | POST | `/api/matches/:id/simulate` | admin |
 | GET | `/api/push/public-key` | none |
 | POST | `/api/push/subscribe` | token |
@@ -210,6 +266,10 @@ Push notifications require valid VAPID configuration.
 
 ## Walkthrough notes
 
+**Image loading.** The landing page and Match Centre use responsive WebP backgrounds.
+Screens narrower than 768px load smaller variants. The stadium preload matches the
+viewport, and fallback colours keep the score readable while images load.
+
 **Missed balls:** every ball has an increasing `seq`. The client reconnects with its last `seq`.
 The hub adds it to the live room, buffers new balls while loading missed ones from the database,
 sends those in order, then flushes the buffer, skipping duplicates.
@@ -218,6 +278,10 @@ sends those in order, then flushes the buffer, skipping duplicates.
 calculates every number from stored balls and refuses unsupported questions (current round
 only). Commentary gets only the ball's facts, and lines failing grounding checks are dropped.
 These checks cannot catch every phrase.
+
+**Innings summary:** code gathers the facts for the innings from stored balls (score,
+overs, top batter, best bowler). Gemini writes the short summary from those facts only,
+and the key moment cards show the same figures.
 
 **Offline mode:** the service worker caches the app shell and the last successful match
 snapshot. When offline is detected, the cached scorecard replaces the live match interface
@@ -237,6 +301,12 @@ several WebSocket servers fed by Redis pub/sub, one running the simulator, plus 
 
 - Balls get a template line at once. AI lines are batched, written only while someone is
   watching, and capped by the daily quota.
+- If moderation is unavailable, the server returns HTTP 503 and keeps the message
+  out of the conversation. The composer retains the draft for retry.
+- Chat messages are sent to third-party AI services for moderation. Free OpenRouter
+  models may log prompts, so do not post private information.
+- Innings summaries depend on the AI service. AI-written text can still phrase facts
+  imperfectly, so the figures in the key moment cards are the reference.
 - One server instance. Rate limits and AI counters reset on restart.
 - On the free Render instance, the first load after idle time can fail while the API wakes up
   (for example, the leaderboard may show "Could not reach the server" until you retry).
@@ -245,8 +315,8 @@ several WebSocket servers fed by Redis pub/sub, one running the simulator, plus 
   internet connection and may use browser-managed external speech services.
 - The microphone is not disabled based on connectivity. When offline mode is detected, the
   offline scorecard replaces the live match interface.
-- Offline scorecards show the last successfully cached match snapshot. Live updates, predictions
-  and "Ask the match" need a connection.
+- Offline scorecards show the last successfully cached match snapshot. Live updates, predictions,
+  chat and "Ask the match" need a connection.
 - Offline access needs at least one successful online visit and an activated service worker.
 - The web client's styles live in one large `styles.css` that still needs to be split by feature.
 - Wicket alerts require authentication, browser notification permission
@@ -259,6 +329,7 @@ several WebSocket servers fed by Redis pub/sub, one running the simulator, plus 
 - The current implementation sends notifications for each wicket
   without a global notification cooldown.
 - Delivery with the browser completely exited is platform-dependent.
+- Redis scaling (G1) is described but not built.
 
 ## Tests
 
@@ -269,11 +340,16 @@ cd server && node scripts/test-ws.mjs <API_URL>   # 50 clients and reconnect
 
 ## AI usage log
 
-| Tool | Used for |
-|---|---|
-| Claude | Planning, backend development, debugging, PWA guidance, voice input, prediction UI and deployment |
-| ChatGPT | Voice input, offline scorecard integration, Web Push notifications, VAPID configuration, service worker integration, debugging and documentation |
-| Antigravity | Web UI development and parts of the backend |
-| Groq API (in the product) | AI commentary and match question classification |
+| Tool | Used for | How I checked it |
+|---|---|---|
+| Claude and ChatGPT | Exploring ideas, working through bugs, code review and documentation | Ran every change locally, then the smoke script and the 50-client test |
+| Antigravity | Helped implement parts of the frontend and backend | Reviewed diffs, rejected unrelated changes and tested each screen |
+| Groq, Gemini, OpenRouter (inside the product) | Question classification, commentary, chat moderation, innings summaries | Code validates the output, failed commentary lines are dropped, and a moderation failure blocks the message |
+
+**Where I did not use AI:** scoring, the scoreboard, auth and roles, rate limits, and every
+number in "Ask the match" and the key moment cards are computed by code.
+
+**A case where AI output was wrong:** generated commentary swapped the batter and bowler.
+I caught it while testing, fixed it, and added grounding checks against the delivery data.
 
 I integrated, tested and deployed the application.
