@@ -60,7 +60,7 @@
       rgba(0, 0, 0, 0.28) 52%,
       rgba(0, 0, 0, 0.54) 100%
     ),
-    url("/Stadium-3.png");
+    url("/stadium-4.png");
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
@@ -85,7 +85,7 @@
         rgba(0, 0, 0, 0.3) 52%,
         rgba(0, 0, 0, 0.56) 100%
       ),
-      url("/Stadium-3.png");
+      url("/stadium-4.png");
   }
 }
 

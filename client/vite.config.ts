@@ -12,7 +12,7 @@ export default defineConfig({
 
       includeAssets: [
         "cricket-logo.webp",
-        "Stadium-3.png",
+        "stadium-4.png",
         "stadium2.webp",
         "stadium2-mobile.webp",
         "Cricket.webp",
