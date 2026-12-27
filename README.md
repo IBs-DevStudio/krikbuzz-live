@@ -309,7 +309,8 @@ events stay local to the server.
   out of the conversation. The composer retains the draft for retry.
 - Chat messages are sent to third-party AI services for moderation. Free OpenRouter
   models may log prompts, so do not post private information.
-- Innings summaries depend on the AI service. AI-written text can still phrase facts
+- When no viewer is connected at innings end, the server saves a factual recap and three highlights without calling a model. Later visits reuse the saved recap.
+- AI-written text can still phrase facts
   imperfectly, so the figures in the key moment cards are the reference.
 - One server instance. Rate limits and AI counters reset on restart.
 - On the free Render instance, the first load after idle time can fail while the API wakes up

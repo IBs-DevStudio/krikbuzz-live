@@ -33,7 +33,7 @@ let shuttingDown = false;
 let viewerSyncTimer: NodeJS.Timeout | null = null;
 
 const watchedMatches = new Set<string>();
-const remoteViewers = new Map<string, boolean>();
+const remoteViewerExpiry = new Map<string, number>();
 const eventHandlers = new Set<(env: HubEnvelope) => void>();
 
 export function isRedisEnabled(): boolean {
@@ -120,7 +120,8 @@ async function syncRemoteViewers() {
       const keys = await pubClient.keys(pattern);
       const selfKey = `${CHANNEL_PREFIX}:viewers:${matchId}:${INSTANCE_ID}`;
       const hasRemote = keys.some((k) => k !== selfKey);
-      remoteViewers.set(matchId, hasRemote);
+      if (hasRemote) remoteViewerExpiry.set(matchId, Date.now() + VIEWER_TTL_SECONDS * 1000);
+      else remoteViewerExpiry.delete(matchId);
     } catch {
       // Keep last known remote viewer status on transient error
     }
@@ -250,7 +251,7 @@ export function updateLocalViewerPresence(
 
 export function hasRemoteViewers(matchId: string): boolean {
   watchedMatches.add(matchId);
-  return remoteViewers.get(matchId) === true;
+  return (remoteViewerExpiry.get(matchId) ?? 0) > Date.now();
 }
 
 export async function closeRedis(): Promise<void> {

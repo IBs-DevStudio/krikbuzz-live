@@ -576,7 +576,8 @@ export function validateAiInningsSummary(
 }
 
 export async function generateInningsSummaryWithFallback(
-  stats: VerifiedInningsStats
+  stats: VerifiedInningsStats,
+  hasAudience: () => boolean = () => true
 ): Promise<{
   summary: string;
   highlights: InningsHighlight[];
@@ -616,8 +617,9 @@ export async function generateInningsSummaryWithFallback(
     facts: catalog,
   });
 
-  let lastModel = primaryModel;
+  let lastModel = "none";
   for (const model of models) {
+    if (!hasAudience()) break;
     lastModel = model;
     const res = await geminiGenerateContent({
       model,
@@ -646,7 +648,7 @@ export async function generateInningsSummaryWithFallback(
     }
   }
 
-  if (canTryGroq("summary")) {
+  if (hasAudience() && canTryGroq("summary")) {
     lastModel = GROQ_FALLBACK_MODEL;
     const raw = await groqFallback("summary", SUMMARY_SYSTEM_PROMPT, payload);
     const validated = raw && validateAiInningsSummary(raw, stats, catalog);
@@ -660,7 +662,7 @@ export async function generateInningsSummaryWithFallback(
   };
 }
 
-export function startInningsSummary(bus: EventEmitter) {
+export function startInningsSummary(bus: EventEmitter, hasViewers: (matchId: string) => boolean) {
   const inFlight = new Set<string>();
 
   async function processCompletedInnings(
@@ -758,7 +760,8 @@ export function startInningsSummary(bus: EventEmitter) {
         firstInningsRuns,
       });
 
-      const generated = await generateInningsSummaryWithFallback(stats);
+      // Keep the saved recap available even for an unwatched innings.
+      const generated = await generateInningsSummaryWithFallback(stats, () => hasViewers(matchId));
 
       // Guard: never overwrite an existing successful AI summary
       const saved = await prisma.inningsSummary.updateMany({
@@ -794,6 +797,7 @@ export function startInningsSummary(bus: EventEmitter) {
           innings,
           source: generated.source,
           model: generated.model,
+          ...(generated.model === "none" ? { reason: "no_viewers" } : {}),
           durationMs: Date.now() - start,
         });
       }
