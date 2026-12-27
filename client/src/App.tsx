@@ -11,6 +11,7 @@ import { PredictTab } from "./components/PredictTab";
 import { ScorecardTab } from "./components/ScorecardTab";
 import { SquadsPanel } from "./components/SquadsPanel";
 import { OfflineScorecard } from "./components/OfflineScorecard";
+import { HighlightsPage } from "./pages/HighlightsPage";
 import { useWicketSound } from "./hooks/useWicketSound";
 
 import { useMatchLive } from "./hooks/useMatchLive";
@@ -22,11 +23,30 @@ import type { AuthResponse, TabId } from "./types";
 const MATCH_ID = "demo";
 const DESKTOP_QUERY = "(min-width: 960px)";
 
-function readRoute(): { path: "/" | "/match"; tab?: TabId } {
+type RouteState = {
+  path: "/" | "/match" | "/highlights";
+  tab?: TabId;
+  round?: number;
+  innings?: 1 | 2;
+};
+
+function readRoute(): RouteState {
   if (typeof window === "undefined") return { path: "/" };
   const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
+  const params = new URLSearchParams(window.location.search);
+
+  if (pathname === "/highlights") {
+    const rawRound = Number(params.get("round"));
+    const rawInn = Number(params.get("innings"));
+    return {
+      path: "/highlights",
+      round: Number.isInteger(rawRound) && rawRound >= 1 ? rawRound : undefined,
+      innings: rawInn === 1 || rawInn === 2 ? rawInn : undefined,
+    };
+  }
+
   if (pathname === "/match") {
-    const t = new URLSearchParams(window.location.search).get("tab");
+    const t = params.get("tab");
     const tab: TabId | undefined =
       t === "feed" || t === "scorecard" || t === "predict" || t === "ask" || t === "chat"
         ? t
@@ -54,7 +74,11 @@ function useIsDesktop(): boolean {
 
 export function App() {
   const initial = readRoute();
-  const [route, setRoute] = useState<"/" | "/match">(initial.path);
+  const [route, setRoute] = useState<"/" | "/match" | "/highlights">(initial.path);
+  const [highlightsQuery, setHighlightsQuery] = useState<{
+    round?: number;
+    innings?: 1 | 2;
+  }>({ round: initial.round, innings: initial.innings });
   const [activeTab, setActiveTab] = useState<TabId>(initial.tab ?? "feed");
   const [sideTab, setSideTab] = useState<"stats" | "squads" | "predict" | "ask" | "chat">(
     initial.tab === "predict"
@@ -100,23 +124,43 @@ export function App() {
     });
   }, [live.subscribeChat, auth?.user?.id, isChatActive]);
 
-  const navigate = useCallback((nextPath: "/" | "/match", tab?: TabId) => {
-    const url = nextPath === "/match" && tab && tab !== "feed" ? `/match?tab=${tab}` : nextPath;
-    if (window.location.pathname + window.location.search !== url) {
-      window.history.pushState({}, "", url);
-    }
-    setRoute(nextPath);
-    if (tab) {
-      setActiveTab(tab);
-      if (tab === "predict" || tab === "ask" || tab === "chat") setSideTab(tab);
-    }
-    window.scrollTo({ top: 0 });
-  }, []);
+  const navigate = useCallback(
+    (
+      nextPath: "/" | "/match" | "/highlights",
+      tab?: TabId,
+      hlParams?: { round?: number; innings?: 1 | 2 },
+    ) => {
+      let url: string = nextPath;
+      if (nextPath === "/match" && tab && tab !== "feed") {
+        url = `/match?tab=${tab}`;
+      } else if (nextPath === "/highlights" && hlParams?.round) {
+        const qs = new URLSearchParams({ round: String(hlParams.round) });
+        if (hlParams.innings) qs.set("innings", String(hlParams.innings));
+        url = `/highlights?${qs.toString()}`;
+      }
+      if (window.location.pathname + window.location.search !== url) {
+        window.history.pushState({}, "", url);
+      }
+      setRoute(nextPath);
+      if (nextPath === "/highlights") {
+        setHighlightsQuery({ round: hlParams?.round, innings: hlParams?.innings });
+      }
+      if (tab) {
+        setActiveTab(tab);
+        if (tab === "predict" || tab === "ask" || tab === "chat") setSideTab(tab);
+      }
+      window.scrollTo({ top: 0 });
+    },
+    [],
+  );
 
   useEffect(() => {
     const onPopState = () => {
       const next = readRoute();
       setRoute(next.path);
+      if (next.path === "/highlights") {
+        setHighlightsQuery({ round: next.round, innings: next.innings });
+      }
       if (next.tab) {
         setActiveTab(next.tab);
         if (next.tab === "predict" || next.tab === "ask" || next.tab === "chat") {
@@ -212,7 +256,38 @@ export function App() {
           onOpenLogin={handleOpenLogin}
           onWatchLive={() => navigate("/match", "feed")}
           onOpenScorecard={() => navigate("/match", "scorecard")}
+          onOpenHighlights={() => navigate("/highlights")}
           onPlayPredictions={handlePlayPredictions}
+        />
+      ) : route === "/highlights" ? (
+        <HighlightsPage
+          matchId={MATCH_ID}
+          loading={live.loading}
+          error={live.error}
+          retry={live.retry}
+          teamA={live.teamA}
+          teamB={live.teamB}
+          score={live.score}
+          balls={live.balls}
+          status={live.status}
+          initialReplaySeq={live.initialReplaySeq}
+          inningsSummaries={live.inningsSummaries}
+          onSummaryLoaded={live.upsertInningsSummary}
+          initialRound={highlightsQuery.round}
+          initialInnings={highlightsQuery.innings}
+          onSelectionChange={(round, innings) => {
+            const url = `/highlights?round=${round}&innings=${innings}`;
+            if (window.location.pathname + window.location.search !== url) {
+              window.history.replaceState({}, "", url);
+            }
+            setHighlightsQuery({ round, innings });
+          }}
+          onGoHome={() => navigate("/")}
+          onBackToMatch={(tab) => navigate("/match", tab ?? "feed")}
+          user={auth?.user ?? null}
+          token={auth?.token ?? null}
+          onOpenLogin={handleOpenLogin}
+          onLogout={handleLogout}
         />
       ) : (
         <>
@@ -226,6 +301,9 @@ export function App() {
             teamA={live.teamA}
             teamB={live.teamB}
             askOpen={isDesktop ? sideTab === "ask" : activeTab === "ask"}
+            activeRoute="match"
+            onOpenMatch={() => navigate("/match", "feed")}
+            onOpenHighlights={() => navigate("/highlights")}
             onToggleAsk={() => {
               if (isDesktop) {
                 setSideTab("ask");
@@ -466,6 +544,9 @@ export function App() {
                         initialReplaySeq={live.initialReplaySeq}
                         inningsSummaries={live.inningsSummaries}
                         onSummaryLoaded={live.upsertInningsSummary}
+                        onOpenHighlights={(r, inn) =>
+                          navigate("/highlights", undefined, { round: r, innings: inn })
+                        }
                         asPanel={false}
                       />
                     )}
@@ -584,6 +665,9 @@ export function App() {
                           initialReplaySeq={live.initialReplaySeq}
                           inningsSummaries={live.inningsSummaries}
                           onSummaryLoaded={live.upsertInningsSummary}
+                          onOpenHighlights={(r, inn) =>
+                            navigate("/highlights", undefined, { round: r, innings: inn })
+                          }
                           asPanel={false}
                         />
                       ) : (

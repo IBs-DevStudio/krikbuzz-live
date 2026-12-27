@@ -8,7 +8,13 @@ import {
   getInitials,
   getThisOverBalls,
 } from "../lib/cricket";
-import { BrandEmblem, FlashEventIcon } from "./CricketGraphics";
+import {
+  BrandEmblem,
+  FlashEventIcon,
+  NavHomeIcon,
+  NavLiveFeedIcon,
+  NavSparkleIcon,
+} from "./CricketGraphics";
 import type { LiveScore } from "../hooks/useMatchLive";
 import type {
   AuthUser,
@@ -32,6 +38,7 @@ type LandingPageProps = {
   onOpenLogin: () => void;
   onWatchLive: () => void;
   onOpenScorecard: () => void;
+  onOpenHighlights: () => void;
   onPlayPredictions: () => void;
 };
 
@@ -112,6 +119,7 @@ export function LandingPage({
   onOpenLogin,
   onWatchLive,
   onOpenScorecard,
+  onOpenHighlights,
   onPlayPredictions,
 }: LandingPageProps) {
   const [cardMode, setCardMode] = useState<CardMode>("score");
@@ -133,7 +141,7 @@ export function LandingPage({
   const shellRef = useRef<HTMLDivElement | null>(null);
   const alertsWrapRef = useRef<HTMLDivElement | null>(null);
   const burgerRef = useRef<HTMLButtonElement | null>(null);
-  const firstMenuItemRef = useRef<HTMLButtonElement | null>(null);
+  const drawerRef = useRef<HTMLElement | null>(null);
   const prevScoreRef = useRef<{ runs: number; wickets: number; round: number; innings: number } | null>(null);
   const prevMaxSeqRef = useRef<number>(0);
 
@@ -172,7 +180,7 @@ export function LandingPage({
   useEffect(() => {
     if (!menuOpen) return;
     const focusTimer = window.setTimeout(() => {
-      firstMenuItemRef.current?.focus();
+      drawerRef.current?.focus();
     }, 30);
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -386,23 +394,40 @@ export function LandingPage({
             <span className="lp-brand-text">KRIKBUZZ</span>
           </a>
 
-          <nav className="lp-nav-center" aria-label="Page sections">
+          <nav className="lp-nav-center" aria-label="Primary navigation">
+            <a
+              href="/"
+              className="lp-nav-item is-active"
+              onClick={(e) => {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            >
+              <NavHomeIcon size={15} />
+              <span>Home</span>
+            </a>
             <a
               href="/match"
-              className="lp-nav-item"
+              className="lp-nav-item lp-nav-item--live"
               onClick={(e) => {
                 e.preventDefault();
                 onWatchLive();
               }}
             >
-              Live Feed
+              <NavLiveFeedIcon size={15} />
+              <span>Live Feed</span>
             </a>
-            <button type="button" className="lp-nav-item" onClick={() => scrollToSection("features")}>
-              Features
-            </button>
-            <button type="button" className="lp-nav-item" onClick={() => scrollToSection("highlights")}>
-              Highlights
-            </button>
+            <a
+              href="/highlights"
+              className="lp-nav-item lp-nav-item--highlights"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenHighlights();
+              }}
+            >
+              <NavSparkleIcon size={15} />
+              <span>AI Highlights</span>
+            </a>
           </nav>
 
           <div className="lp-nav-actions">
@@ -508,41 +533,51 @@ export function LandingPage({
           onClick={closeMenuAndFocus}
         />
         <nav
+          ref={drawerRef}
+          tabIndex={-1}
           id="lp-mobile-menu"
           className={`lp-mobile-drawer ${menuOpen ? "is-open" : ""}`}
           aria-label="Mobile navigation"
           aria-hidden={!menuOpen}
         >
           <button
-            ref={firstMenuItemRef}
             type="button"
             className="lp-mobile-link lp-mobile-link-accent"
             style={{ "--m-i": 0 } as CSSProperties}
             tabIndex={menuOpen ? 0 : -1}
             onClick={() => {
               setMenuOpen(false);
-              onWatchLive();
+              window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           >
-            Live Score
+            <NavHomeIcon size={16} />
+            <span>Home</span>
           </button>
           <button
             type="button"
             className="lp-mobile-link"
             style={{ "--m-i": 1 } as CSSProperties}
             tabIndex={menuOpen ? 0 : -1}
-            onClick={() => scrollToSection("features")}
+            onClick={() => {
+              setMenuOpen(false);
+              onWatchLive();
+            }}
           >
-            Features
+            <NavLiveFeedIcon size={16} />
+            <span>Live Feed</span>
           </button>
           <button
             type="button"
             className="lp-mobile-link"
             style={{ "--m-i": 2 } as CSSProperties}
             tabIndex={menuOpen ? 0 : -1}
-            onClick={() => scrollToSection("highlights")}
+            onClick={() => {
+              setMenuOpen(false);
+              onOpenHighlights();
+            }}
           >
-            Highlights
+            <NavSparkleIcon size={16} />
+            <span>AI Highlights</span>
           </button>
           <button
             type="button"
@@ -1261,16 +1296,12 @@ export function LandingPage({
                 </div>
               </article>
 
-              {/* 6. Fan chat — Coming soon */}
+              {/* 6. Fan chat */}
               <article
-                className="lp-bento-card bento-lavender is-soon lp-stagger-child"
+                className="lp-bento-card bento-lavender lp-stagger-child"
                 style={{ "--stagger-i": 5 } as CSSProperties}
               >
-                <svg className="lp-soon-border" aria-hidden="true">
-                  <rect x="1" y="1" width="calc(100% - 2px)" height="calc(100% - 2px)" rx="19" />
-                </svg>
                 <div className="lp-bento-copy-center">
-                  <span className="lp-soon-badge">Coming soon</span>
                   <h3 className="lp-bento-title">Fan chat</h3>
                   <p className="lp-bento-copy">
                     Match-synced reactions with supporters following the same over in real time.
@@ -1430,7 +1461,8 @@ export function LandingPage({
             </div>
 
             <div className="lp-fcol">
-              <h3 className="lp-fcol-head">Coming Soon</h3>
+              <h3 className="lp-fcol-head">Highlights</h3>
+              <button type="button" className="lp-fcol-link" onClick={onOpenHighlights}>AI Match Highlights</button>
               <span className="lp-fcol-text">AI Commentary</span>
               <span className="lp-fcol-text">Ask the Match</span>
               <span className="lp-fcol-text">Fan Chat</span>

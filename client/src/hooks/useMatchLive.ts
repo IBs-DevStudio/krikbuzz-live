@@ -445,7 +445,7 @@ export function useMatchLive(matchId = "demo"): UseMatchLiveResult {
         setScore(makeScoreFromState(state));
         baselineSeqRef.current = state.lastSeq;
 
-        const replaySince = Math.max(0, state.lastSeq - 60);
+        const replaySince = Math.max(0, state.lastSeq - 140);
         setInitialReplaySeq(replaySince);
         lastSeqRef.current = replaySince;
         setLastSeq(replaySince);

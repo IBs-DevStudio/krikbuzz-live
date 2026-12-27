@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { fetchInningsSummary } from "../lib/api";
 import { computeScorecard, formatOvers, getInitials } from "../lib/cricket";
-import { CardCornerSeam } from "./CricketGraphics";
-import { InningsSummary } from "./InningsSummary";
+import { AskSparkleIcon, CardCornerSeam } from "./CricketGraphics";
 import type { LiveScore } from "../hooks/useMatchLive";
 import type { BallEvent, InningsSummaryData } from "../types";
+import "./InningsSummary.css";
 
 type ScorecardTabProps = {
   matchId?: string;
@@ -14,6 +15,7 @@ type ScorecardTabProps = {
   initialReplaySeq: number;
   inningsSummaries?: Record<string, InningsSummaryData>;
   onSummaryLoaded?: (summary: InningsSummaryData) => void;
+  onOpenHighlights?: (round: number, innings: 1 | 2) => void;
   asPanel?: boolean;
 };
 
@@ -61,6 +63,7 @@ export function ScorecardTab({
   initialReplaySeq,
   inningsSummaries = {},
   onSummaryLoaded = () => undefined,
+  onOpenHighlights,
   asPanel = true,
 }: ScorecardTabProps) {
   const options = useMemo<InningsOption[]>(() => {
@@ -115,6 +118,55 @@ export function ScorecardTab({
   }, [options, selectedKey, score]);
 
   const selected = options.find((o) => o.key === selectedKey) ?? options[0] ?? null;
+
+  // Check whether a completed innings summary is available for the banner
+  const bannerTarget = useMemo<{ round: number; innings: 1 | 2 } | null>(() => {
+    if (!selected) return null;
+    const selKey = `${selected.round}-${selected.innings}`;
+    if (inningsSummaries[selKey]?.status === "ready") {
+      return { round: selected.round, innings: selected.innings === 2 ? 2 : 1 };
+    }
+    const selInnBalls = balls.filter(
+      (b) => b.round === selected.round && b.innings === selected.innings,
+    );
+    const selLegal = selInnBalls.filter((b) => b.legal).length;
+    const selWkts = selInnBalls.filter((b) => b.wicket).length;
+    const selFinished =
+      selLegal >= 30 ||
+      selWkts >= 10 ||
+      balls.some(
+        (b) =>
+          b.round > selected.round ||
+          (b.round === selected.round && b.innings > selected.innings),
+      );
+    if (selFinished) {
+      return { round: selected.round, innings: selected.innings === 2 ? 2 : 1 };
+    }
+    if (selected.innings === 2) {
+      const inn1Balls = balls.filter(
+        (b) => b.round === selected.round && b.innings === 1,
+      );
+      if (inn1Balls.length > 0) {
+        return { round: selected.round, innings: 1 };
+      }
+    }
+    return null;
+  }, [selected, balls, inningsSummaries]);
+
+  useEffect(() => {
+    if (!bannerTarget || !onOpenHighlights) return;
+    const key = `${bannerTarget.round}-${bannerTarget.innings}`;
+    if (inningsSummaries[key]?.status === "ready") return;
+    const controller = new AbortController();
+    fetchInningsSummary(matchId, bannerTarget.round, bannerTarget.innings, controller.signal)
+      .then((res) => {
+        if (res && !controller.signal.aborted) {
+          onSummaryLoaded(res);
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [matchId, bannerTarget?.round, bannerTarget?.innings, inningsSummaries, onSummaryLoaded, onOpenHighlights]);
 
   const card = useMemo(() => {
     if (!selected) return null;
@@ -313,18 +365,25 @@ export function ScorecardTab({
             </div>
           )}
 
-          {/* AI Innings Summary above Innings Comparison */}
-          {selected && (
-            <InningsSummary
-              matchId={matchId}
-              balls={balls}
-              selectedRound={selected.round}
-              selectedInnings={selected.innings}
-              teamA={teamA}
-              teamB={teamB}
-              inningsSummaries={inningsSummaries}
-              onSummaryLoaded={onSummaryLoaded}
-            />
+          {/* Compact AI Highlights banner above Innings Comparison */}
+          {bannerTarget && onOpenHighlights && (
+            <button
+              type="button"
+              className="sc-highlights-banner"
+              onClick={() => onOpenHighlights(bannerTarget.round, bannerTarget.innings)}
+            >
+              <span className="sc-highlights-banner-left">
+                <span className="sc-highlights-banner-icon" aria-hidden="true">
+                  <AskSparkleIcon size={16} />
+                </span>
+                <span className="sc-highlights-banner-label">
+                  {inningsSummaries[`${bannerTarget.round}-${bannerTarget.innings}`]?.source === "template"
+                    ? "Innings Highlights available"
+                    : "AI Highlights available"}
+                </span>
+              </span>
+              <span className="sc-highlights-banner-cta">View Highlights →</span>
+            </button>
           )}
 
           {/* Split visual stat bars card */}
