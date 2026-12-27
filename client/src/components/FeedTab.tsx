@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getBallCommentary, getBallVisual } from "../lib/cricket";
+import { getBallCommentary, getBallVisual, hasAiLine, hasCurrentInningsAi } from "../lib/cricket";
 import { AskSparkleIcon, FlashEventIcon } from "./CricketGraphics";
 import type { BallEvent, FlashEvent } from "../types";
 import "./FeedTab.css";
@@ -27,28 +27,17 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
   const [collapsedOvers, setCollapsedOvers] = useState<Record<string, boolean>>({});
   const [showJumpBtn, setShowJumpBtn] = useState(false);
   const [justEnhancedSeqs, setJustEnhancedSeqs] = useState<Set<number>>(new Set());
-  const [pendingAiDelivery, setPendingAiDelivery] = useState<{
-    seq: number;
-    round: number;
-    innings: number;
-  } | null>(null);
   const feedTopRef = useRef<HTMLDivElement | null>(null);
   const prevLatestRef = useRef<number | null>(latestBallSeq);
   const prevSourceMapRef = useRef<Map<number, "template" | "ai">>(new Map());
   const initializedSourcesRef = useRef(false);
   const enhanceTimersRef = useRef<number[]>([]);
-  const pendingTimerRef = useRef<number | null>(null);
-
   useEffect(() => {
     return () => {
       for (const id of enhanceTimersRef.current) {
         window.clearTimeout(id);
       }
       enhanceTimersRef.current = [];
-      if (pendingTimerRef.current !== null) {
-        window.clearTimeout(pendingTimerRef.current);
-        pendingTimerRef.current = null;
-      }
     };
   }, []);
 
@@ -59,59 +48,22 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
       for (const b of balls) {
         prevSourceMapRef.current.set(
           b.seq,
-          b.commentarySource === "ai" ? "ai" : "template",
+          hasAiLine(b) ? "ai" : "template",
         );
       }
       initializedSourcesRef.current = true;
       return;
     }
 
-    const latest = balls[balls.length - 1];
     const newlyEnhanced: number[] = [];
-    let newPendingEligible: { seq: number; round: number; innings: number } | null = null;
-
     for (const b of balls) {
       const nextSource: "template" | "ai" =
-        b.commentarySource === "ai" ? "ai" : "template";
+        hasAiLine(b) ? "ai" : "template";
       const prevSource = prevSourceMapRef.current.get(b.seq);
-      if (prevSource === undefined) {
-        const isEligible =
-          b.wicket || (b.legal && b.extra === null && (b.runs === 4 || b.runs === 6));
-        if (
-          isEligible &&
-          nextSource !== "ai" &&
-          b.round === latest.round &&
-          b.innings === latest.innings
-        ) {
-          newPendingEligible = { seq: b.seq, round: b.round, innings: b.innings };
-        }
-      } else if (prevSource === "template" && nextSource === "ai") {
+      if (prevSource === "template" && nextSource === "ai") {
         newlyEnhanced.push(b.seq);
       }
       prevSourceMapRef.current.set(b.seq, nextSource);
-    }
-
-    if (newPendingEligible) {
-      setPendingAiDelivery(newPendingEligible);
-      if (pendingTimerRef.current !== null) {
-        window.clearTimeout(pendingTimerRef.current);
-      }
-      pendingTimerRef.current = window.setTimeout(() => {
-        setPendingAiDelivery(null);
-        pendingTimerRef.current = null;
-      }, 14_000);
-    } else if (pendingAiDelivery) {
-      const tracked = balls.find((b) => b.seq === pendingAiDelivery.seq);
-      const roundChanged =
-        pendingAiDelivery.round !== latest.round ||
-        pendingAiDelivery.innings !== latest.innings;
-      if (roundChanged || tracked?.commentarySource === "ai") {
-        setPendingAiDelivery(null);
-        if (pendingTimerRef.current !== null) {
-          window.clearTimeout(pendingTimerRef.current);
-          pendingTimerRef.current = null;
-        }
-      }
     }
 
     if (newlyEnhanced.length > 0) {
@@ -132,7 +84,7 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
   }, [balls]);
 
   const hasAiCommentary = useMemo(
-    () => balls.some((b) => b.commentarySource === "ai"),
+    () => hasCurrentInningsAi(balls),
     [balls],
   );
 
@@ -140,26 +92,19 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
   const currentRound = latestBallInFeed?.round;
   const currentInnings = latestBallInFeed?.innings;
 
-  const latestAiBall = useMemo(() => {
-    if (currentRound === undefined || currentInnings === undefined) return null;
+  const spotlight = useMemo(() => {
     for (let i = balls.length - 1; i >= 0; i--) {
       const b = balls[i];
-      if (
-        b.round === currentRound &&
-        b.innings === currentInnings &&
-        b.commentarySource === "ai" &&
-        b.commentary?.trim()
-      ) {
+      if (b.round !== currentRound || b.innings !== currentInnings) break;
+      if (b.wicket || (b.legal && b.extra == null && (b.runs === 4 || b.runs === 6))) {
         return b;
       }
     }
     return null;
   }, [balls, currentRound, currentInnings]);
-
-  const showPendingAi =
-    pendingAiDelivery !== null &&
-    pendingAiDelivery.round === currentRound &&
-    pendingAiDelivery.innings === currentInnings;
+  const spotlightLabel = spotlight && hasAiLine(spotlight)
+    ? "AI Spotlight"
+    : "Match Spotlight";
 
   useEffect(() => {
     const onScroll = () => {
@@ -284,33 +229,18 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
         </div>
       )}
 
-      {(latestAiBall || showPendingAi) && (
-        <div
-          className="latest-ai-strip"
-          role="region"
-          aria-label="Latest AI commentary"
-        >
+      {spotlight && (
+        <div className="latest-ai-strip" role="region" aria-label={spotlightLabel} aria-live="polite">
           <div className="latest-ai-strip-head">
             <span className="latest-ai-strip-badge">
               <AskSparkleIcon size={12} />
-              <span>AI Spotlight</span>
+              <span>{spotlightLabel}</span>
             </span>
-            {showPendingAi ? (
-              <span className="latest-ai-pending" role="status">
-                <span className="latest-ai-sparkle-pulse" aria-hidden="true">
-                  <AskSparkleIcon size={11} />
-                </span>
-                <span>Generating commentary...</span>
-              </span>
-            ) : latestAiBall ? (
-              <span className="latest-ai-strip-meta">
-                {latestAiBall.over}.{latestAiBall.ball} · Inn {latestAiBall.innings}
-              </span>
-            ) : null}
+            <span className="latest-ai-strip-meta">
+              {spotlight.over}.{spotlight.ball} · Inn {spotlight.innings}
+            </span>
           </div>
-          {latestAiBall && (
-            <p className="latest-ai-strip-text">{latestAiBall.commentary}</p>
-          )}
+          <p className="latest-ai-strip-text">{getBallCommentary(spotlight)}</p>
         </div>
       )}
 
@@ -423,7 +353,7 @@ export function FeedTab({ balls, latestBallSeq, flash, asPanel = true }: FeedTab
                             : ""
                       : "";
 
-                    const isAi = ball.commentarySource === "ai";
+                    const isAi = hasAiLine(ball);
                     const isAiEntering = isAi && justEnhancedSeqs.has(ball.seq);
 
                     return (
